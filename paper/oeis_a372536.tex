@@ -1,0 +1,1203 @@
+\documentclass[11pt,reqno]{amsart}
+
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{amsmath,amssymb,amsthm}
+\usepackage{booktabs}
+\usepackage{enumitem}
+\usepackage{microtype}
+\usepackage[hidelinks,bookmarks=false]{hyperref}
+
+\setlength{\textwidth}{6.1in}
+\setlength{\textheight}{8.6in}
+\setlength{\oddsidemargin}{0.2in}
+\setlength{\evensidemargin}{0.2in}
+\setlength{\topmargin}{0.0in}
+\calclayout
+\emergencystretch=1.5em
+\raggedbottom
+
+\theoremstyle{plain}
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{corollary}[theorem]{Corollary}
+
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+
+\theoremstyle{remark}
+\newtheorem{remark}[theorem]{Remark}
+
+\newcommand{\N}{\mathbb{N}}
+\newcommand{\Z}{\mathbb{Z}}
+\newcommand{\Q}{\mathbb{Q}}
+\newcommand{\ordc}{\mathrm{ord}_c}
+\newcommand{\leandecl}[1]{{\def\_{\textunderscore\allowbreak}\texttt{\small #1}}}
+
+\numberwithin{equation}{section}
+
+\title[Polynomial Deformation, Mahler Equations, and OEIS A372536]{Universal Polynomial
+Deformation, Mahler Equations, and 3-Adic Congruences for OEIS A372536}
+
+\author{Shubham Milind Phal}
+\author{Gemini (Google DeepMind)}
+
+\subjclass[2020]{Primary 11B83; Secondary 05A15, 11A07, 11B50, 13F25}
+\keywords{Formal power series, self-compositional functional equation, series reversion,
+continued fraction, Catalan numbers, binary Hamming weight, Mahler functional equation,
+3-adic valuation, automatic sequence, OEIS A372536}
+
+\begin{document}
+
+\begin{abstract}
+OEIS sequence A372536, introduced by Paul D. Hanna on May 10, 2024, is the integer
+sequence $(a(n))_{n \ge 1} = (1, 6, 39, 270, 1959, 14724, \ldots)$ whose ordinary
+generating function $A(X) = \sum_{n \ge 1} a(n) X^n \in \Z[[X]]$ with $a(1) = 1$ satisfies
+the nonlinear self-compositional functional equation $A(A(X)^2 / (1 + 3 A(X))^2) = X A(X)$.
+Hanna posed two arithmetic conjectures: (1) $a(n) \equiv 0 \pmod{3}$ for all $n \ge 2$
+(written in the entry comment as $n > 0$, although the normalized initial term is
+$a(1) = 1 \not\equiv 0 \pmod{3}$, making $n \ge 2$ the exact divisibility range), and
+(2) $a(4^n + 1) \equiv 6 \pmod{9}$ and $a(2 \cdot 4^n + 1) \equiv 3 \pmod{9}$ for all
+$n \ge 0$. We prove both conjectures unconditionally and embed $A(X)$ and its compositional
+inverse $R(X) = \sum_{n \ge 1} r(n) X^n$ into the universal one-parameter family
+$A_r(A_r(X)^2 / (1 + r A_r(X))^2) = X A_r(X)$, defined uniquely over every commutative
+ring $R$. Writing $a_c(n) = P_n(c)$ and $q_c(n) = Q_n(c)$ with $P_n, Q_n \in \Z[c]$ of
+degree $n - 1$, we establish: all five of Hanna's reversion identities; a nonlinear
+continued-fraction kernel equation $A_r = X + (2 r X + X K_r) A_r$ with
+$K_r = r(r - 2) A_r - A_r K_r(W_r^2)$ ($W_r = A_r / (1 + r A_r)$), giving
+$a_2(n) = 4^{n-1}$, sign failure at $c = 1$, strict positivity and bounds
+$(2 c)^{n-1} \le a_c(n) \le C_n c^{n-1}$ for all integers $c \ge 4$, and exact leading and
+subleading coefficients $[c^{n-1}] P_n = C_n$, $[c^{n-2}] P_n = -2 \binom{2n-2}{n-3}$
+($n \ge 3$), $[c^{n-1}] Q_n = (-1)^{n-1} n$, $[c^{n-2}] Q_n = (-1)^{n-1} 2 \binom{n}{3}$
+($n \ge 2$); the binary Hamming-weight divisibility $c^{s_2(n-1)} \mid P_n(c), Q_n(c)$ for
+all $n \ge 1$, giving $3^{s_2(n-1)} \mid a(n), r(n)$ and resolving Conjecture~(1); a linear
+Mahler equation $g(X) + g(X^2) = 2 X$ for $[c^1] P_{m+1}$, giving
+$[c^1] P_{2^j+1} = -[c^1] Q_{2^j+1} = 2(-1)^j$, resolving Conjecture~(2), and giving sharp
+all-index modulo-$9$ biconditionals; and an inhomogeneous quadratic Mahler equation for
+$[c^2] P_{m+1}$, yielding closed forms for $[c^2] P_n$ and $[c^2] Q_n$, exact $c$-adic
+order $s_2(n-1)$ for $s_2(n-1) \le 2$, complete modulo-$27$ classifications of $a(n)$ and
+$r(n)$, and a $21$-state $2$-automaton computing $a(m+1) \bmod 27$. All definitions and
+theorems are formalized from first principles in Lean~4 with Mathlib using only standard
+foundational axioms.
+\end{abstract}
+
+\maketitle
+
+\section{Introduction and Statement of Main Results}\label{sec:intro}
+
+\subsection{OEIS sequence A372536 and Hanna's conjectures}\label{subsec:hanna}
+
+On May~10, 2024, Paul D. Hanna introduced entry A372536 in the On-Line Encyclopedia of
+Integer Sequences~\cite{hanna2024,oeis2026} under the title \emph{Expansion of g.f.\ $A(x)$
+satisfies $A( A(x)^2/(1 + 3*A(x))^2 ) = x*A(x)$}. With offset~$1$, the entry defines the
+integer formal power series
+\begin{equation}\label{eq:A-init}
+A(X) = \sum_{n \ge 1} a(n) X^n
+= X + 6 X^2 + 39 X^3 + 270 X^4 + 1959 X^5 + 14724 X^6 + 113706 X^7 + \ldots \in \Z[[X]],
+\end{equation}
+normalized by $a(0) = 0$ and $a(1) = 1$, through the self-compositional functional equation
+\begin{equation}\label{eq:A-fe}
+A\Bigl(\frac{A(X)^2}{(1 + 3 A(X))^2}\Bigr) = X A(X).
+\end{equation}
+Since $1 + 3 A(X)$ has constant coefficient~$1$, it is invertible in
+$\Z[[X]]$~\cite{niven1969}, so the quotient
+$U(X) = A(X)^2 (1 + 3 A(X))^{-2} = X^2 + 6 X^3 + 33 X^4 + \ldots$ has vanishing constant
+and linear terms, and the formal substitution $A(U(X))$ is unconditionally well defined
+coefficient by coefficient without analytic convergence hypotheses. Hanna recorded the
+rational comparison
+\begin{equation}\label{eq:r2-comp}
+F\Bigl(\frac{F(X)^2}{(1 + 2 F(X))^2}\Bigr) = X F(X)
+\qquad \text{for} \qquad
+F(X) = \frac{X}{1 - 4 X} = \sum_{n \ge 1} 4^{n-1} X^n,
+\end{equation}
+stated five functional equations linking $A(X)$ with its compositional inverse (formal
+series reversion)
+\begin{equation}\label{eq:R-init}
+R(X) = \sum_{n \ge 1} r(n) X^n
+= X - 6 X^2 + 33 X^3 - 180 X^4 + 984 X^5 - 5400 X^6 + 29754 X^7 - \ldots \in \Z[[X]],
+\end{equation}
+and formulated two arithmetic conjectures in the comment field of~\cite{hanna2024}:
+\begin{enumerate}[label=(\arabic*),leftmargin=2.2em]
+\item \textbf{Conjecture~(1):} $a(n) \equiv 0 \pmod{3}$ for every $n \ge 2$. (The verbatim
+  entry comment reads \texttt{a(n) == 0 (mod 3) for n > 0}; because the sequence has
+  offset~$1$ and normalized initial term $a(1) = 1 \equiv 1 \pmod{3}$, while every
+  subsequent listed term $a(2) = 6, a(3) = 39, \ldots, a(23) = 77488784299830377412$ is
+  divisible by~$3$, the inequality $n > 0$ is a benign off-by-one boundary slip for
+  $n > 1$, equivalently $n \ge 2$. We establish the sharp biconditional
+  $3 \mid a(n) \iff n \ge 2$ across all $n \ge 1$.)
+\item \textbf{Conjecture~(2):} For every integer $n \ge 0$,
+  \begin{equation}\label{eq:conj2}
+  a(4^n + 1) \equiv 6 \pmod{9} \qquad \text{and} \qquad
+  a(2 \cdot 4^n + 1) \equiv 3 \pmod{9}.
+  \end{equation}
+\end{enumerate}
+
+When the parameter~$3$ in~\eqref{eq:A-fe} is replaced by~$2$, the coefficients
+$4^{n-1} \equiv 1 \pmod{3}$ in~\eqref{eq:r2-comp} are never divisible by~$3$. At
+parameter~$3$, by contrast, the $3$-adic valuation $v_3(a(n))$ tracks the binary expansion
+of $n - 1$, in a manner parallel to Kummer's valuation formula for binomial
+coefficients~\cite{kummer1852} and to $2$-Mahler series satisfying $X \mapsto X^2$
+functional equations~\cite{mahler1929,nishioka1996}. Direct reduction of~\eqref{eq:A-fe}
+modulo~$3$ gives $A(A(X)^2) \equiv X A(X) \pmod{3}$, which determines
+$A(X) \equiv X \pmod{3}$ and thus $a(n) \equiv 0 \pmod{3}$ for $n \ge 2$, whereas the
+congruences modulo~$9$ and modulo~$27$ and the behavior along higher binary Hamming-weight
+strata depend on coupled nonlinear perturbations.
+
+\subsection{Universal deformation and main results}\label{subsec:overview}
+
+Our method replaces the constant~$3$ in~\eqref{eq:A-fe} by a formal indeterminate~$c$ (or
+an arbitrary element~$r$ of any commutative ring~$R$) and analyzes the universal
+one-parameter family
+\begin{equation}\label{eq:Ar-fe}
+A_r\Bigl(\frac{A_r(X)^2}{(1 + r A_r(X))^2}\Bigr) = X A_r(X), \qquad
+A_r(X) = \sum_{n \ge 1} a_r(n) X^n \in R[[X]], \qquad a_r(1) = 1,
+\end{equation}
+jointly with its conjugated companion
+$W_r(X) = A_r(X)(1 + r A_r(X))^{-1} = \sum_{n \ge 1} w_r(n) X^n$ and its two-sided series
+reversion $R_r(X) = \sum_{n \ge 1} q_r(n) X^n$. Over $R = \Z[c]$, the coefficients are
+universal integer polynomials $P_n(c), W_n(c), Q_n(c) \in \Z[c]$ specializing at $c = 3$ to
+$a(n) = P_n(3)$, $w_3(n) = W_n(3)$, and $r(n) = Q_n(3)$. The $3$-adic filtration of $a(n)$
+and $r(n)$ then lifts to the $c$-adic expansion
+\begin{equation}\label{eq:Pn-taylor}
+P_n(c) = \sum_{d=0}^{n-1} ([c^d] P_n) c^d, \qquad
+Q_n(c) = \sum_{d=0}^{n-1} ([c^d] Q_n) c^d,
+\end{equation}
+while the top-degree end connects to Catalan
+enumeration~\cite{comtet1974,flajolet2009,stanley1999,stanley2015} and continued-fraction
+positivity. Because $A_0(X) = W_0(X) = X$, the square $W_c(X)^2$ expands around $X^2$, so
+extracting $[c^d] P_{m+1}$ converts $A_c(W_c(X)^2) = X A_c(X)$ into a hierarchy of linear
+inhomogeneous $2$-Mahler equations $f_d(X) + f_d(X^2) = \Phi_d(X)$ with $\Phi_d(X)$ built
+algebraically from $f_1, \ldots, f_{d-1}$ and supported on binary Hamming weight at
+most~$d$.
+
+The following summary theorem collects the principal results established in
+Sections~\ref{sec:univ}--\ref{sec:mod27} and formalized in \leandecl{OeisA372536.lean}
+using only \leandecl{Mathlib.RingTheory.PowerSeries.Substitution}.
+
+\begin{theorem}[Summary of main results]\label{thm:main}
+Let $s_2(m)$ denote the number of $1$-bits in the binary expansion of $m \in \N$, and let
+$C_n = \frac{1}{n+1}\binom{2n}{n}$ for $n \ge 1$.
+\begin{enumerate}[label=\textup{(\alph*)},leftmargin=2.2em]
+\item \emph{Universal family, reversion, and Hanna's five identities
+  (Propositions~\ref{prop:univ} and~\ref{prop:rev}).} Over every commutative ring $R$ and
+  for every $r \in R$, there exists a unique $A_r \in R[[X]]$ with $[X^0] A_r = 0$,
+  $[X^1] A_r = 1$, and $A_r(U) = X A_r$ whenever $U (1 + r A_r)^2 = A_r^2$; it is
+  functorial in $(R, r)$, admits a unique two-sided reversion $R_r \in R[[X]]$ satisfying
+  all five of Hanna's functional equations, and obeys $a_r(n) = P_n(r)$ and
+  $q_r(n) = Q_n(r)$ for universal polynomials $P_n, Q_n \in \Z[c]$.
+\item \emph{Continued-fraction kernel, positivity for $c \ge 4$, and Catalan degree
+  structure (Theorems~\ref{thm:kernel}, \ref{thm:pos}, and~\ref{thm:catalan}).} The unique
+  kernel $K_r \in R[[X]]$ with $[X^0] K_r = 0$ and $A_r = X + 2 r X A_r + X K_r A_r$
+  satisfies $W_r = X + r X W_r + X K_r W_r$ and
+  \begin{equation}\label{eq:kernel-intro}
+  K_r = r(r - 2) A_r - A_r K_r(W_r^2).
+  \end{equation}
+  In particular, $A_0 = R_0 = X$; $a_2(n) = 4^{n-1}$ and $q_2(n) = (-4)^{n-1}$ for
+  $n \ge 1$; positivity fails at $c = 1$ with $a_1(5) = -5$ and $a_1(6) = -20$; for every
+  integer $c \ge 4$ and $n \ge 1$,
+  \begin{equation}\label{eq:sandwich-intro}
+  (2 c)^{n-1} \le a_c(n) \le C_n c^{n-1}, \qquad
+  (c - 1)(c - 2) a_c(n) \le [X^n] K_c \le c(c - 2) a_c(n);
+  \end{equation}
+  and $\deg P_n = \deg Q_n = n - 1$ for $n \ge 1$, with $[c^{n-1}] P_n = C_n$,
+  $[c^{n-2}] P_n = -2 \binom{2n-2}{n-3}$ ($n \ge 3$), $[c^{n-1}] Q_n = (-1)^{n-1} n$, and
+  $[c^{n-2}] Q_n = (-1)^{n-1} 2 \binom{n}{3}$ ($n \ge 2$).
+\item \emph{Hamming-weight divisibility and Conjecture~(1) (Theorem~\ref{thm:popcount}).}
+  For every $n \ge 1$, $c^{s_2(n-1)}$ divides $P_n(c)$, $Q_n(c)$, and $W_n(c)$ in $\Z[c]$,
+  so $3^{s_2(n-1)} \mid a(n), r(n)$, $3 \mid a(n) \iff n \ge 2$, and
+  $3^k \mid a(2^k), r(2^k)$ for all $k \ge 0$.
+\item \emph{Linear Mahler equation, Conjecture~(2), and modulo-$9$ laws
+  (Theorem~\ref{thm:lin-mahler} and Corollary~\ref{cor:mod9}).} The series
+  $g(X) = \sum_{m \ge 1} ([c^1] P_{m+1}) X^m$ obeys $g(X) + g(X^2) = 2 X$, giving
+  $[c^1] P_{2^j+1} = -[c^1] Q_{2^j+1} = 2(-1)^j$ for all $j \ge 0$ and vanishing elsewhere;
+  hence~\eqref{eq:conj2} holds for all $n \ge 0$, $v_3(a(2^j+1)) = v_3(r(2^j+1)) = 1$, and
+  $a(n) \bmod 9$ and $r(n) \bmod 9$ satisfy sharp biconditionals across all $n \ge 1$.
+\item \emph{Quadratic Mahler equation, modulo-$27$ laws, and $2$-automaticity
+  (Theorems~\ref{thm:quad-mahler}, \ref{thm:mod27}, and~\ref{thm:auto}).} The series
+  $h(X) = \sum_{m \ge 1} ([c^2] P_{m+1}) X^m$ satisfies
+  \begin{equation}\label{eq:quad-intro}
+  h(X) + h(X^2) = X^2 + g(X)^2 - 2 (g(X) - X) D_g(X), \qquad
+  D_g(X) = \sum_{k \ge 1} (-1)^{k-1} 2^k X^{2^k},
+  \end{equation}
+  yielding for all $j \ge 1$ and $0 \le a < b$ the closed-form integers
+  \begin{equation}\label{eq:c2-intro}
+  \begin{aligned}
+  {[c^2]} P_{2^j+1} &= \frac{4 \cdot 2^j + 6 - (-1)^j}{3}, \\
+  {[c^2]} P_{2^a+2^b+1} &= \frac{2(-1)^{a+b}\bigl(4(2^b + 2^a) + 6 - (-1)^a(2^{b-a} - 2)\bigr)}{3},
+  \end{aligned}
+  \end{equation}
+  with $(-1)^{a+b} [c^2] P_{2^a+2^b+1} > 0$ (so $\ordc(P_n) = s_2(n-1)$ whenever
+  $s_2(n-1) \le 2$), companion closed forms for $[c^2] Q_n$ with
+  $[c^2] Q_{2^a+2^b+1} = [c^2] P_{2^{a-1}+2^{b-1}+1}$ for $1 \le a < b$, complete all-index
+  modulo-$27$ classifications of $a(n)$ and $r(n)$, and a $21$-state deterministic
+  $2$-automaton~\cite{allouche2003} computing $a(m+1) \bmod 27$ for all $m \ge 0$.
+\end{enumerate}
+\end{theorem}
+
+Table~\ref{tab:values} records the exact values of $a(n)$, $w(n) = w_3(n)$, $r(n)$, the
+binary weight $s_2 = s_2(n - 1)$, and the $3$-adic invariants through $n = 14$.
+
+\begin{table}[htbp]
+\centering
+\caption{Exact values and $3$-adic invariants of $a(n)$, $w(n) = w_3(n)$, and $r(n)$ for
+$1 \le n \le 14$.}\label{tab:values}
+\footnotesize
+\setlength{\tabcolsep}{2.5pt}
+\begin{tabular}{@{}rrrrrrrrrrrr@{}}
+\toprule
+$n$ & $(n{-}1)_2$ & $s_2$ & $a(n)$ & $w(n)$ & $r(n)$ & $v_3(a)$ & $a \bmod 9$ &
+$a \bmod 27$ & $v_3(r)$ & $r \bmod 9$ & $r \bmod 27$ \\
+\midrule
+$1$ & \texttt{0} & $0$ & $1$ & $1$ & $1$ & $0$ & $1$ & $1$ & $0$ & $1$ & $1$ \\
+$2$ & \texttt{1} & $1$ & $6$ & $3$ & $-6$ & $1$ & $6$ & $6$ & $1$ & $3$ & $21$ \\
+$3$ & \texttt{10} & $1$ & $39$ & $12$ & $33$ & $1$ & $3$ & $12$ & $1$ & $6$ & $6$ \\
+$4$ & \texttt{11} & $2$ & $270$ & $63$ & $-180$ & $3$ & $0$ & $0$ & $2$ & $0$ & $9$ \\
+$5$ & \texttt{100} & $1$ & $1959$ & $393$ & $984$ & $1$ & $6$ & $15$ & $1$ & $3$ & $12$ \\
+$6$ & \texttt{101} & $2$ & $14724$ & $2700$ & $-5400$ & $2$ & $0$ & $9$ & $3$ & $0$ & $0$ \\
+$7$ & \texttt{110} & $2$ & $113706$ & $19638$ & $29754$ & $2$ & $0$ & $9$ & $3$ & $0$ & $0$ \\
+$8$ & \texttt{111} & $3$ & $896994$ & $148311$ & $-164592$ & $4$ & $0$ & $0$ & $4$ & $0$ & $0$ \\
+$9$ & \texttt{1000} & $1$ & $7198257$ & $1150959$ & $913938$ & $1$ & $3$ & $3$ & $1$ & $6$ & $15$ \\
+$10$ & \texttt{1001} & $2$ & $58580766$ & $9120015$ & $-5093244$ & $3$ & $0$ & $0$ & $2$ & $0$ & $9$ \\
+$11$ & \texttt{1010} & $2$ & $482345919$ & $73473120$ & $28481580$ & $2$ & $0$ & $18$ & $2$ & $0$ & $9$ \\
+$12$ & \texttt{1011} & $3$ & $4011022800$ & $599978988$ & $-159789024$ & $4$ & $0$ & $0$ & $5$ & $0$ & $0$ \\
+$13$ & \texttt{1100} & $2$ & $33637868973$ & $4954889475$ & $899218809$ & $4$ & $0$ & $0$ & $2$ & $0$ & $9$ \\
+$14$ & \texttt{1101} & $3$ & $284174749008$ & $41311210410$ & $-5075089722$ & $3$ & $0$ & $0$ & $3$ & $0$ & $0$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Universal One-Parameter Family over Arbitrary Commutative Rings}\label{sec:univ}
+
+Let $R$ be any commutative ring with~$1$ and fix $r \in R$. We formulate~\eqref{eq:Ar-fe}
+without division by declaring that $A \in R[[X]]$ satisfies the universal Hanna
+specification (\leandecl{IsHannaSeries}) when
+\begin{equation}\label{eq:spec}
+[X^0] A = 0, \qquad [X^1] A = 1, \qquad \text{and} \qquad
+\forall U \in R[[X]],\; U (1 + r A)^2 = A^2 \implies A(U) = X A.
+\end{equation}
+Because $[X^0](1 + r A)^2 = 1$, the series $(1 + r A)^2$ is a unit in $R[[X]]$ by the
+formal geometric expansion $\sum_{k \ge 0} (1 - f)^k$, so the witness
+$U = A^2 (1 + r A)^{-2}$ exists uniquely and satisfies $[X^0] U = [X^1] U = 0$.
+
+To construct $A_r$ explicitly without formal inversion, introduce
+$W_r = A_r (1 + r A_r)^{-1}$, so that $A_r = W_r + r A_r W_r$,
+$1 - r W_r = (1 + r A_r)^{-1}$, and $U = W_r^2$. Multiplying $A_r(W_r^2) = X A_r$ by
+$1 - r W_r$ gives $A_r(W_r^2)(1 - r W_r) = X W_r$. Isolating the linear term of
+$A_r(W_r^2) = W_r^2 + \sum_{d \ge 2} a_r(d) W_r^{2 d}$ rewrites this relation as
+\begin{equation}\label{eq:coupled-series}
+W_r(X) = X + r A_r(W_r(X)^2) - \sum_{d \ge 2} a_r(d) W_r(X)^{2 d - 1}, \qquad
+A_r(X) = W_r(X) + r A_r(X) W_r(X).
+\end{equation}
+The degree shift in~\eqref{eq:coupled-series} separates every index cleanly for $m \ge 2$:
+\begin{itemize}[leftmargin=2.0em]
+\item in $r \sum_{d \ge 1} a_r(d) [X^m] W_r^{2 d}$, only $1 \le d \le \lfloor m/2 \rfloor < m$
+  contribute, and since $2 d \ge 2$ and $[X^0] W_r = 0$, $[X^m] W_r^{2 d}$ depends only on
+  $w_r(1), \ldots, w_r(m - 1)$;
+\item in $\sum_{d \ge 2} a_r(d) [X^m] W_r^{2 d - 1}$, only
+  $2 \le d \le \lfloor (m + 1)/2 \rfloor < m$ contribute, and since $2 d - 1 \ge 3$,
+  $[X^m] W_r^{2 d - 1}$ depends only on $w_r(1), \ldots, w_r(m - 2)$;
+\item in $r \sum_{i=1}^{m-1} a_r(i) w_r(m - i)$, every factor has index strictly below~$m$.
+\end{itemize}
+Consequently, the coupled recurrences
+\begin{equation}\label{eq:coupled-rec}
+\begin{aligned}
+w_r(m) &= \sum_{d=1}^{\lfloor m/2 \rfloor} r\, a_r(d) [X^m] W_r^{2 d}
+  - \sum_{d=2}^{\lfloor (m+1)/2 \rfloor} a_r(d) [X^m] W_r^{2 d - 1}, \\
+a_r(m) &= w_r(m) + r \sum_{i=1}^{m-1} a_r(i) w_r(m - i),
+\end{aligned}
+\end{equation}
+with $w_r(0) = a_r(0) = 0$ and $w_r(1) = a_r(1) = 1$, are well founded and free of division
+by~$2$ or any other integer; they apply verbatim in characteristic~$2$ and in rings with
+zero divisors.
+
+\begin{proposition}[Existence, uniqueness, and functoriality]\label{prop:univ}
+Define $a_r(n)$ and $w_r(n)$ by~\eqref{eq:coupled-rec} (\leandecl{hannaGenCoeff},
+\leandecl{hannaConjCoeff}), and set $A_r = \sum_{n \ge 0} a_r(n) X^n$ and
+$W_r = \sum_{n \ge 0} w_r(n) X^n$ (\leandecl{hannaGenSeries}, \leandecl{hannaConjSeries}).
+\begin{enumerate}[label=\textup{(\arabic*)},leftmargin=2.2em]
+\item $W_r (1 + r A_r) = A_r$, $A_r (1 - r W_r) = W_r$, and
+  $(1 - r W_r)(1 + r A_r) = 1$ in $R[[X]]$.
+\item $A_r$ is the unique element of $R[[X]]$ satisfying~\eqref{eq:spec}, in every
+  characteristic.
+\item For every ring homomorphism $\varphi : R \to S$, $\varphi(A_r) = A_{\varphi(r)}$.
+  Defining $P_n(c) = a_c(n) \in \Z[c]$ over $R = \Z[c]$ (\leandecl{hannaPoly}), one has
+  $a_r(n) = P_n(r)$ for every commutative ring $R$, every $r \in R$, and every $n \ge 0$.
+\end{enumerate}
+\end{proposition}
+
+\begin{proof}
+For~(1), summing the second line of~\eqref{eq:coupled-rec} over $m \ge 0$ gives
+$A_r = W_r + r A_r W_r$, hence $W_r (1 + r A_r) = A_r$, $A_r (1 - r W_r) = W_r$, and
+$(1 - r W_r)(1 + r A_r) = 1 + r(A_r - W_r - r A_r W_r) = 1$.
+
+For~(2), set
+$T = \sum_{m \ge 0} \bigl(\sum_{d=2}^{\lfloor (m+1)/2 \rfloor} a_r(d) [X^m] W_r^{2 d - 1}\bigr) X^m$.
+Since $a_r(1) = 1$, multiplying by $W_r$ gives
+$W_r T = \sum_{d \ge 2} a_r(d) W_r^{2 d} = A_r(W_r^2) - W_r^2$, while summing the first
+line of~\eqref{eq:coupled-rec} yields $W_r = X + r A_r(W_r^2) - T$. Thus
+\[
+A_r(W_r^2)(1 - r W_r) = (W_r^2 + W_r T) - r W_r A_r(W_r^2)
+= W_r\bigl(W_r - r A_r(W_r^2) + T\bigr) = X W_r.
+\]
+Multiplying by $1 + r A_r$ and using~(1) yields $A_r(W_r^2) = X A_r$. Whenever
+$U (1 + r A_r)^2 = A_r^2 = W_r^2 (1 + r A_r)^2$, cancelling the unit $(1 + r A_r)^2$ forces
+$U = W_r^2$, hence $A_r(U) = X A_r$.
+
+For uniqueness, let $A, B \in R[[X]]$ satisfy~\eqref{eq:spec}, with unique witnesses
+$U_A, U_B$ obeying $U_A D_A = A^2$ and $U_B D_B = B^2$, where $D_A = (1 + r A)^2$ and
+$D_B = (1 + r B)^2$. We show $[X^k] A = [X^k] B$ by strong induction on~$k$, the base
+$k \in \{0, 1\}$ being given. Fix $k \ge 2$ and assume $[X^t] A = [X^t] B$ for all $t < k$.
+Then $[X^j] D_A = [X^j] D_B$ for $j < k$, $[X^k] A^2 = [X^k] B^2$ since
+$[X^0] A = [X^0] B = 0$, and $[X^t] U_A = [X^t] U_B$ for all $t \le k$; at degree $k + 1$,
+since $[X^1] A = [X^1] B = 1$,
+\[
+[X^{k+1}] A^2 - [X^{k+1}] B^2 = 2\bigl([X^k] A - [X^k] B\bigr).
+\]
+Expanding $[X^{k+1}](U_A D_A - U_B D_B)$ using
+$[X^0] U_A = [X^1] U_A = [X^0] U_B = [X^1] U_B = 0$ and $[X^0] D_A = [X^0] D_B = 1$
+eliminates the $j = k$ and $j = k + 1$ terms of $D_A - D_B$ and leaves
+$[X^{k+1}] U_A - [X^{k+1}] U_B = 2([X^k] A - [X^k] B)$. In $[X^{k+1}](A(U_A) - B(U_B))$,
+the index $d = 1$ contributes $[X^{k+1}](U_A - U_B)$, whereas every index
+$2 \le d \le \lfloor (k + 1)/2 \rfloor < k$ cancels because $[X^d] A = [X^d] B$ and each
+factor of $U^d$ starts at degree at least~$2$, involving only $[X^t] U$ for $t \le k - 1$.
+Together with $A(U_A) - B(U_B) = X(A - B)$, this gives
+\[
+2\bigl([X^k] A - [X^k] B\bigr) = [X^{k+1}]\bigl(A(U_A) - B(U_B)\bigr) = [X^k] A - [X^k] B.
+\]
+Subtracting $[X^k] A - [X^k] B$ yields $[X^k] A = [X^k] B$ without dividing by~$2$.
+
+For~(3), applying the induced map $R[[X]] \to S[[X]]$ to $W_r^2 (1 + r A_r)^2 = A_r^2$ and
+$A_r(W_r^2) = X A_r$ shows that $\varphi(A_r)$ satisfies~\eqref{eq:spec} for $\varphi(r)$,
+so $\varphi(A_r) = A_{\varphi(r)}$ by~(2). Specializing along evaluation $\Z[c] \to R$ at
+$c \mapsto r$ yields $a_r(n) = P_n(r)$.
+\end{proof}
+
+Proposition~\ref{prop:univ} is formalized in \leandecl{hannaConjSeries\_spec},
+\leandecl{isHannaSeries\_hannaGenSeries}, \leandecl{eq\_hannaGenSeries\_of\_isHannaSeries},
+\leandecl{exists\_unique\_isHannaSeries}, \leandecl{map\_hannaGenSeries}, and
+\leandecl{hannaGenCoeff\_eq\_eval\_hannaPoly}. Specializing to $R = \Z$ and $r = 3$ defines
+\leandecl{seqA} and \leandecl{seriesA}, verified in \leandecl{seriesA\_spec}, with
+$P_1, \ldots, P_6$ evaluated in \leandecl{hannaPoly\_initial} and
+$a(0), \ldots, a(10) = 0, 1, 6, 39, 270, 1959, 14724, 113706, 896994, 7198257, 58580766$
+verified against~\cite{hanna2024} in \leandecl{seqA\_initial}.
+
+\section{Series Reversion and Hanna's Five Functional Equations}\label{sec:rev}
+
+Set $U_0(X) = X^2 (1 + r X)^{-2} \in R[[X]]$, with explicit negative-binomial expansion
+\begin{equation}\label{eq:U0}
+U_0(X) = \sum_{j \ge 0} (j + 1) (-r)^j X^{j + 2}.
+\end{equation}
+Guided by Hanna's Formula~(3), define $q_r(n)$ (\leandecl{hannaRevCoeff}) and
+$R_r(X) = \sum_{n \ge 0} q_r(n) X^n$ (\leandecl{hannaRevSeries}) directly from $a_r$ and
+$U_0$ by $q_r(0) = 0$, $q_r(1) = 1$, and
+\begin{equation}\label{eq:qr-def}
+q_r(m + 1) = \sum_{d=1}^{\lfloor (m+2)/2 \rfloor} a_r(d) [X^{m+2}] U_0(X)^d
+\qquad (m \ge 1),
+\end{equation}
+so that $A_r(U_0(X)) = X R_r(X)$ in $R[[X]]$. Set $Q_n(c) = q_c(n) \in \Z[c]$
+(\leandecl{hannaRevPoly}) and $r(n) = q_3(n)$ (\leandecl{seqR}). Two series
+$A, B \in R[[X]]$ form a reversion pair (\leandecl{IsSeriesReversion}) when $[X^0] B = 0$,
+$A(B(X)) = X$, and $B(A(X)) = X$.
+
+\begin{proposition}[Series reversion and Hanna's Formulas~(1)--(5)]\label{prop:rev}
+Over every commutative ring $R$ and for every $r \in R$:
+\begin{enumerate}[label=\textup{(\alph*)},leftmargin=2.2em]
+\item $R_r$ is the unique two-sided compositional inverse of $A_r$ in $R[[X]]$, and
+  $q_r(n) = Q_n(r)$ for all $n \ge 0$.
+\item The pair $(A_r, R_r)$ satisfies all five of Hanna's functional equations:
+  \begin{enumerate}[label=\textup{(\arabic*)},leftmargin=2.0em]
+  \item for every $U \in R[[X]]$ with $U (1 + r A_r)^2 = A_r^2$, $A_r(U) = X A_r$;
+  \item for every $U_0, G \in R[[X]]$ with $U_0 (1 + r X)^2 = X^2$ and $X G = A_r(U_0)$
+    (in particular $G = R_r$), $[X^0] G = 0$ and $A_r(G) = X$;
+  \item for every $U_0 \in R[[X]]$ with $U_0 (1 + r X)^2 = X^2$, $A_r(U_0) = X R_r$;
+  \item for every $V \in R[[X]]$ with $V (1 - r X) = X$, $[X^0] V = 0$ and
+    $A_r(X^2) = R_r(V) V$;
+  \item for every $U_0 \in R[[X]]$ with $U_0 (1 + r X)^2 = X^2$, $[X^0](X R_r) = 0$ and
+    $R_r(X R_r) = U_0$.
+  \end{enumerate}
+\end{enumerate}
+\end{proposition}
+
+\begin{proof}
+For~(a), since $[X^0] A_r = 0$ and $[X^1] A_r = 1 \in R^{\times}$, formal power series
+inversion supplies $B_0 \in R[[X]]$ with $[X^0] B_0 = 0$ and $A_r(B_0) = B_0(A_r) = X$.
+Precomposing $W_r^2 (1 + r A_r)^2 = A_r^2$ with $B_0$ gives
+$W_r(B_0)^2 (1 + r X)^2 = X^2 = U_0 (1 + r X)^2$, hence $W_r(B_0)^2 = U_0$ by unit
+cancellation. Precomposing $A_r(W_r^2) = X A_r$ with $B_0$ gives
+\[
+X R_r = A_r(U_0) = A_r(W_r(B_0)^2) = B_0 \cdot A_r(B_0) = X B_0,
+\]
+and cancelling~$X$ gives $B_0 = R_r$. If $A_r(B) = X$ with $[X^0] B = 0$, then
+$B = R_r(A_r(B)) = R_r(X)$, giving uniqueness; specializing $A_c(R_c) = R_c(A_c) = X$ along
+$\Z[c] \to R$ gives $q_r(n) = Q_n(r)$.
+
+For~(b), Formula~(1) is Proposition~\ref{prop:univ}(2); Formula~(3) holds
+by~\eqref{eq:qr-def} and unit cancellation of $(1 + r X)^2$; Formula~(2) follows since
+$X G = X R_r$ implies $G = R_r$ and $A_r(G) = X$; Formula~(5) follows by applying $R_r$ to
+Formula~(3), giving $R_r(X R_r) = R_r(A_r(U_0)) = U_0$; for Formula~(4),
+$V (1 - r X) = X$ implies $1 + r V = (1 - r X)^{-1}$ and $V^2 (1 + r V)^{-2} = X^2$, so
+precomposing Formula~(3) with~$V$ yields $A_r(X^2) = V R_r(V) = R_r(V) V$.
+\end{proof}
+
+Proposition~\ref{prop:rev} corresponds to \leandecl{isSeriesReversion\_hannaRevSeries},
+\leandecl{hannaRevCoeff\_eq\_eval\_hannaRevPoly}, and \leandecl{hanna\_five\_formulas}, and
+\leandecl{seqR\_initial} certifies
+$r(0), \ldots, r(8) = 0, 1, -6, 33, -180, 984, -5400, 29754, -164592$. Because every
+coefficient of $U_0(X)$ in~\eqref{eq:U0} is explicit in~$r$, identity~\eqref{eq:qr-def}
+transfers each $c$-adic statement from $P_n(c)$ to $Q_n(c)$ directly. Table~\ref{tab:polys}
+lists $P_n(c)$ for $1 \le n \le 8$, $Q_n(c)$ for $1 \le n \le 7$, and the first five
+coefficients of the kernel $K_c(X)$ of Section~\ref{sec:kernel}.
+
+\begin{table}[htbp]
+\centering
+\caption{Universal deformation polynomials $P_n(c)$ ($1 \le n \le 8$), reversion
+polynomials $Q_n(c)$ ($1 \le n \le 7$), and kernel coefficients $[X^n] K_c$
+($1 \le n \le 5$).}\label{tab:polys}
+\footnotesize
+\begin{tabular}{@{}rp{5.35in}@{}}
+\toprule
+$n$ & $P_n(c)$, $Q_n(c)$, and (for $1 \le n \le 5$) $[X^n] K_c$ \\
+\midrule
+$1$ & $P_1 = 1$;\quad $Q_1 = 1$;\quad $[X^1] K_c = c^2 - 2 c$ \\
+$2$ & $P_2 = 2 c$;\quad $Q_2 = -2 c$;\quad $[X^2] K_c = 2 c^3 - 4 c^2$ \\
+$3$ & $P_3 = 5 c^2 - 2 c$;\quad $Q_3 = 3 c^2 + 2 c$;\quad
+  $[X^3] K_c = 5 c^4 - 12 c^3 + 3 c^2 + 2 c$ \\
+$4$ & $P_4 = 14 c^3 - 12 c^2$;\quad $Q_4 = -4 c^3 - 8 c^2$;\quad
+  $[X^4] K_c = 14 c^5 - 40 c^4 + 20 c^3 + 8 c^2$ \\
+$5$ & $P_5 = 42 c^4 - 56 c^3 + 7 c^2 + 2 c$;\quad
+  $Q_5 = 5 c^4 + 20 c^3 + 5 c^2 - 2 c$;\quad
+  $[X^5] K_c = 42 c^6 - 140 c^5 + 105 c^4 + 20 c^3 - 12 c^2$ \\
+$6$ & $P_6 = 132 c^5 - 240 c^4 + 72 c^3 + 16 c^2$;\quad
+  $Q_6 = -6 c^5 - 40 c^4 - 30 c^3 + 12 c^2$ \\
+$7$ & $P_7 = 429 c^6 - 990 c^5 + 495 c^4 + 60 c^3 - 20 c^2$;\quad
+  $Q_7 = 7 c^6 + 70 c^5 + 105 c^4 - 28 c^3 - 12 c^2$ \\
+$8$ & $P_8 = 1430 c^7 - 4004 c^6 + 2860 c^5 - 240 c^3$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Continued-Fraction Kernel, Positivity, and Catalan Structure}\label{sec:kernel}
+
+\subsection{The nonlinear continued-fraction kernel identity}\label{subsec:kernel-id}
+
+Table~\ref{tab:polys} exhibits two simultaneous features: the leading coefficient of
+$P_n(c)$ is the Catalan number $C_n = \frac{1}{n+1}\binom{2n}{n}$
+($1, 2, 5, 14, 42, 132, 429, 1430$), and at $c = 2$ every polynomial specializes to
+$P_n(2) = 4^{n-1}$. Both facts, together with universal positivity for $c \ge 4$, follow
+from an exact equation for the first continued-fraction kernel of $A_r(X)$. Writing
+$A_r(X) = X / (1 - 2 r X - X K_r(X))$ defines a unique series
+$K_r(X) = \sum_{m \ge 1} k_r(m) X^m \in R[[X]]$ (\leandecl{hannaKernelSeries}) with
+$[X^0] K_r = 0$ and
+\begin{equation}\label{eq:kr-rec}
+k_r(m) = a_r(m + 2) - 2 r\, a_r(m + 1) - \sum_{i=1}^{m-1} k_r(i) a_r(m + 1 - i)
+\qquad (m \ge 1).
+\end{equation}
+
+\begin{theorem}[Continued-fraction kernel equation]\label{thm:kernel}
+For every commutative ring $R$ and every $r \in R$, the series $K_r \in R[[X]]$ satisfies
+$[X^0] K_r = 0$ and
+\begin{equation}\label{eq:kernel}
+A_r = X + 2 r X A_r + X K_r A_r, \qquad
+W_r = X + r X W_r + X K_r W_r, \qquad
+K_r = r(r - 2) A_r - A_r K_r(W_r^2).
+\end{equation}
+\end{theorem}
+
+\begin{proof}
+Summing~\eqref{eq:kr-rec} gives $A_r = X + 2 r X A_r + X K_r A_r$, using $a_r(0) = 0$,
+$a_r(1) = 1$, and $a_r(2) = 2 r$. Multiplying by $1 - r W_r$ and applying
+Proposition~\ref{prop:univ}(1) gives
+$W_r = X(1 - r W_r) + 2 r X W_r + X K_r W_r = X + r X W_r + X K_r W_r$, so $A_r$ and $W_r$
+share the same kernel $K_r$ with linear term shifted from $2 r$ to~$r$.
+
+Substituting $X \mapsto W_r^2$ into the first identity of~\eqref{eq:kernel} and using
+$A_r(W_r^2) = X A_r$ gives
+\[
+X A_r = W_r^2 + 2 r W_r^2 (X A_r) + W_r^2 K_r(W_r^2) (X A_r)
+= W_r^2 \bigl(1 + 2 r X A_r + X A_r K_r(W_r^2)\bigr).
+\]
+Multiplying by $(1 + r A_r)^2$ and substituting $W_r^2 (1 + r A_r)^2 = A_r^2$ yields
+$X A_r (1 + r A_r)^2 = A_r^2 + 2 r X A_r^3 + X A_r^3 K_r(W_r^2)$. Since $[X^0] A_r = 0$ and
+$[X^1] A_r = 1$ is regular in every commutative ring~$R$, cancelling one factor of $A_r$
+gives
+\begin{equation}\label{eq:kernel-mid}
+X (1 + 2 r A_r + r^2 A_r^2) = A_r + 2 r X A_r^2 + X A_r^2 K_r(W_r^2).
+\end{equation}
+Replacing $A_r - X - 2 r X A_r$ by $X K_r A_r$ in~\eqref{eq:kernel-mid} leaves
+$X K_r A_r = X A_r\bigl(r(r - 2) A_r - A_r K_r(W_r^2)\bigr)$, and cancelling $X A_r$ yields
+the third identity of~\eqref{eq:kernel} (\leandecl{hannaKernelSeries\_spec}).
+\end{proof}
+
+\subsection{Specializations and universal positivity for $c \ge 4$}\label{subsec:pos}
+
+Theorem~\ref{thm:kernel} separates the behavior of $A_c(X)$ across integer parameters~$c$:
+\begin{enumerate}[label=\textup{(\arabic*)},leftmargin=2.2em]
+\item \emph{Specialization $r = 0$ (\leandecl{hannaGenSeries\_zero}).} Over every
+  commutative ring~$R$, $A_0(X) = X$ and $R_0(X) = X$, so $P_n(0) = 0$ for all $n \ge 2$.
+\item \emph{Hanna's specialization $r = 2$ (\leandecl{hannaGenSeries\_two}).} At $r = 2$,
+  $r(r - 2) A_r = 0$ in~\eqref{eq:kernel}, leaving $K_2 = -A_2 K_2(W_2^2)$ and hence
+  $K_2 = 0$ by degree induction. Thus $A_2(X)(1 - 4 X) = X$, $a_2(n) = 4^{n-1}$,
+  $R_2(X)(1 + 4 X) = X$, and $q_2(n) = (-4)^{n-1}$ for all $n \ge 1$ over every commutative
+  ring~$R$, establishing~\eqref{eq:r2-comp} and the evaluation identities
+  $P_n(2) = 4^{n-1}$ and $Q_n(2) = (-4)^{n-1}$.
+\item \emph{Sign change at $c = 1$ (\leandecl{hannaGenCoeff\_one\_sign\_change}).} At
+  $c = 1$, $c(c - 2) = -1 < 0$ and $(a_1(1), \ldots, a_1(6)) = (1, 2, 3, 2, -5, -20)$
+  (continuing $-26, 46, 321, 778, \ldots$), so positivity fails at $c = 1$.
+\item \emph{Contractive positivity regime $c \ge 4$
+  (\leandecl{hannaGenCoeff\_pos\_and\_bounds\_of\_four\_le}).} For every integer $c \ge 4$,
+  the feedback term $-A_c K_c(W_c^2)$ in~\eqref{eq:kernel} is bounded coefficientwise by
+  $\frac{1}{c - 2}$ times the main term $c(c - 2) A_c$, closing a simultaneous induction
+  for all $n \ge 1$.
+\end{enumerate}
+
+\begin{theorem}[Universal strict positivity and Catalan sandwich for $c \ge 4$]\label{thm:pos}
+For every integer $c \ge 4$ and every integer $n \ge 1$, writing $k_c(n) = [X^n] K_c(X)$,
+\begin{equation}\label{eq:pos}
+\begin{gathered}
+(2 c)^{n-1} \le a_c(n), \qquad 0 < a_c(n), \qquad
+(n + 1) a_c(n) \le \binom{2 n}{n} c^{n-1}, \qquad c^{n-1} \le w_c(n), \\
+(c - 1)(c - 2) a_c(n) \le k_c(n) \le c(c - 2) a_c(n).
+\end{gathered}
+\end{equation}
+\end{theorem}
+
+\begin{proof}
+We proceed by strong induction on $n \ge 1$. For $n = 1$, $a_c(1) = w_c(1) = 1$,
+$2 \cdot 1 \le 2 \cdot 1$, and $k_c(1) = c(c - 2) \ge (c - 1)(c - 2)$. Let $m \ge 2$ and
+assume~\eqref{eq:pos} for all $1 \le j < m$. Since $(c - 1)(c - 2) \ge 6 > 0$ and
+$c(c - 2) < c^2$, we have $a_c(j) \ge 0$, $w_c(j) \ge 0$, and
+$0 \le k_c(j) \le c^2 a_c(j)$ for $1 \le j < m$. From~\eqref{eq:kernel},
+\begin{equation}\label{eq:aw-krec}
+a_c(m) = 2 c\, a_c(m - 1) + \sum_{i=1}^{m-2} k_c(i) a_c(m - 1 - i), \qquad
+w_c(m) = c\, w_c(m - 1) + \sum_{i=1}^{m-2} k_c(i) w_c(m - 1 - i).
+\end{equation}
+By nonnegativity, $a_c(m) \ge 2 c\, a_c(m - 1) \ge (2 c)^{m-1} > 0$ and
+$w_c(m) \ge c\, w_c(m - 1) \ge c^{m-1}$. With $C_1 = 1, C_2 = 2, C_3 = 5, \ldots$, the
+Catalan recurrence reads $C_m = 2 C_{m-1} + \sum_{i=1}^{m-2} C_i C_{m-1-i}$, so inserting
+$k_c(i) \le c^2 a_c(i) \le C_i c^{i+1}$ and $a_c(m - 1 - i) \le C_{m-1-i} c^{m-2-i}$
+into~\eqref{eq:aw-krec} yields $a_c(m) \le C_m c^{m-1}$.
+
+Next, in $k_c(m) = c(c - 2) a_c(m) - [X^m](A_c K_c(W_c^2))$, every contributing index is
+strictly below~$m$: whenever $1 \le i \le m$ with $m - i \ge 2$ and
+$1 \le d \le \lfloor (m - i)/2 \rfloor < m$, one has $a_c(i) \ge 0$,
+$[X^{m-i}] W_c^{2 d} \ge 0$, and $0 \le k_c(d) \le c(c - 2) a_c(d)$. Summing over $(i, d)$
+and applying $A_c(W_c^2) = X A_c$ gives
+\begin{equation}\label{eq:feedback}
+0 \le [X^m]\bigl(A_c K_c(W_c^2)\bigr) \le c(c - 2) [X^m]\bigl(A_c A_c(W_c^2)\bigr)
+= c(c - 2) [X^m](X A_c^2) = c(c - 2) [X^{m-1}] A_c^2.
+\end{equation}
+Since $c \ge 4$, we have $(c - 1)(c - 2) - c = c^2 - 4 c + 2 \ge 2 > 0$, so
+$k_c(i) \ge (c - 1)(c - 2) a_c(i) \ge c\, a_c(i)$ for $1 \le i \le m - 2$, and therefore
+\[
+c [X^{m-1}] A_c^2 = \sum_{i=1}^{m-2} c\, a_c(i) a_c(m - 1 - i)
+\le \sum_{i=1}^{m-2} k_c(i) a_c(m - 1 - i) \le a_c(m)
+\]
+by~\eqref{eq:aw-krec}. Substituting into~\eqref{eq:feedback} yields
+$0 \le [X^m](A_c K_c(W_c^2)) \le (c - 2) a_c(m)$, so
+$(c - 1)(c - 2) a_c(m) \le k_c(m) \le c(c - 2) a_c(m)$.
+\end{proof}
+
+Theorem~\ref{thm:pos} identifies $c = 3$ (OEIS A372536) as the unique positive integer
+lying between the rational point $c = 2$ and the contraction regime $c \ge 4$, since
+$(c - 1)(c - 2) = 2 < 3 = c$ at $c = 3$; see Section~\ref{sec:remarks}.
+
+\subsection{Catalan leading and subleading coefficients of $P_n$ and $Q_n$}\label{subsec:cat}
+
+\begin{theorem}[Leading and subleading coefficients of $P_n(c)$ and $Q_n(c)$]\label{thm:catalan}
+\leavevmode
+\begin{enumerate}[label=\textup{(\arabic*)},leftmargin=2.2em]
+\item For every $n \ge 1$, $\deg P_n = n - 1$ and $(n + 1) [c^{n-1}] P_n = \binom{2 n}{n}$,
+  so $[c^{n-1}] P_n = C_n$.
+\item $[c^0] P_2 = 0$, and for every $n \ge 3$, $[c^{n-2}] P_n = -2 \binom{2 n - 2}{n - 3}$.
+\item For every $n \ge 1$, $\deg Q_n = n - 1$ and $[c^{n-1}] Q_n = (-1)^{n-1} n$; for every
+  $n \ge 2$, $[c^{n-2}] Q_n = (-1)^{n-1} 2 \binom{n}{3}$ (equal to~$0$ for $n = 2$ and
+  to~$2$ for $n = 3$).
+\end{enumerate}
+\end{theorem}
+
+\begin{proof}
+For~(1)--(2), induction on~\eqref{eq:coupled-rec} gives $\deg W_n \le n - 1$ and
+$\deg P_n \le n - 1$ for $n \ge 1$, and induction on~\eqref{eq:kr-rec} gives
+$\deg([X^m] K_c) \le m + 1$. Whenever $1 \le i < m$ and
+$1 \le d \le \lfloor (m - i)/2 \rfloor$, a summand
+$P_i \cdot ([X^d] K_c) \cdot [X^{m-i}] W_c^{2 d}$ in $[X^m](A_c K_c(W_c^2))$ has $c$-degree
+at most $(i - 1) + (d + 1) + (m - i - 2 d) = m - d \le m - 1$. Thus $-A_c K_c(W_c^2)$ in
+\eqref{eq:kernel} contributes neither to $[c^{m+1}][X^m] K_c$ nor to $[c^m][X^m] K_c$:
+\begin{equation}\label{eq:K-top2}
+[c^{m+1}][X^m] K_c = [c^{m-1}] P_m, \qquad
+[c^m][X^m] K_c = [c^{m-2}] P_m - 2 [c^{m-1}] P_m \qquad (m \ge 1),
+\end{equation}
+with $[c^{-1}] P_1 = 0$. Extracting $[c^{n-1}]$ from $A_c = X + 2 c X A_c + X K_c A_c$
+yields $[c^{n-1}] P_n = 2 [c^{n-2}] P_{n-1} + \sum_{i=1}^{n-2} ([c^{i-1}] P_i)([c^{n-2-i}] P_{n-1-i})$
+with $[c^0] P_1 = 1 = C_1 > 0$, proving $[c^{n-1}] P_n = C_n$ and $\deg P_n = n - 1$. To
+verify $(n + 1) C_n = \binom{2 n}{n}$ from first principles, set
+$S(X) = \sum_{n \ge 0} C_n X^n$ ($C_0 = 1$, $S = 1 + X S^2$), $G(X) = 1 - 2 X S(X)$, and
+$B(X) = \sum_{n \ge 0} \binom{2 n}{n} X^n$; then $G(X)^2 = 1 - 4 X$, $G(X) B(X) = 1$, and
+formal differentiation of $G^2 = 1 - 4 X$ gives $G'(X) = -2 B(X)$, whence
+$(n + 1) C_n = \binom{2 n}{n}$.
+
+Next, set $b_1(n) = [c^{n-2}] P_n$ for $n \ge 2$ ($b_1(0) = b_1(1) = b_1(2) = 0$) and
+$B_1(X) = \sum_{n \ge 0} b_1(n) X^n$. Taking $[c^{n-2}]$ of
+$A_c = X + 2 c X A_c + X K_c A_c$ and inserting the second identity of~\eqref{eq:K-top2}
+gives
+\[
+b_1(n) = 2 b_1(n - 1)
++ \sum_{i=1}^{n-2} \bigl(b_1(i) C_{n-1-i} + C_i b_1(n - 1 - i) - 2 C_i C_{n-1-i}\bigr)
+\qquad (n \ge 3),
+\]
+or $G(X) B_1(X) = -2 X (S(X) - 1)^2$. With $H(X) = \sum_{n \ge 0} \binom{2n+1}{n} X^n$,
+binomial absorption gives $2 X H(X) = B(X) - 1$ and $G(X) H(X) = S(X)$; setting
+$E(X) = H(X) - 2 B(X) + X B(X) + 1$ yields
+$G(X) E(X) = S(X) - 2 + X + G(X) = X (S(X) - 1)^2$. Multiplying $G B_1 = -2 G E$ by
+$B = G^{-1}$ gives $B_1(X) = -2 E(X)$, and for $n \ge 3$,
+\[
+b_1(n) = -2\Bigl(\binom{2 n + 1}{n} - 2 \binom{2 n}{n} + \binom{2 n - 2}{n - 1}\Bigr)
+= -2 \binom{2 n - 2}{n - 3}.
+\]
+
+For~(3), in~\eqref{eq:qr-def} the summand $P_d(c) [X^{m+2}] U_0(X)^d$ has $c$-degree at
+most $(d - 1) + (m + 2 - 2 d) = m + 1 - d$ by~\eqref{eq:U0}. Thus degree~$m$ (for
+$n = m + 1 \ge 1$) comes only from $d = 1$, giving $[c^m] Q_{m+1} = (-1)^m (m + 1) \ne 0$
+and $\deg Q_n = n - 1$, while degree $m - 1$ (for $n = m + 1 \ge 3$) comes only from
+$d = 2$, where $P_2(c) = 2 c$ yields
+\[
+[c^{m-1}] Q_{m+1} = 2 [c^{m-2}][X^{m+2}] U_0^2
+= 2 (-1)^{m-2} \sum_{j=0}^{m-2} (j + 1)(m - 1 - j) = (-1)^m 2 \binom{m + 1}{3}. \qedhere
+\]
+\end{proof}
+
+Theorem~\ref{thm:catalan} is formalized in \leandecl{hannaPoly\_leading\_catalan},
+\leandecl{hannaPoly\_subleading}, and \leandecl{hannaRevPoly\_leading\_and\_subleading}. At
+$n = 6$, it gives $[c^5] P_6 = C_6 = 132$, $[c^4] P_6 = -2 \binom{10}{3} = -240$,
+$[c^5] Q_6 = -6$, and $[c^4] Q_6 = -2 \binom{6}{3} = -40$, agreeing with
+Table~\ref{tab:polys}.
+
+\section{Binary Hamming-Weight Divisibility and Conjecture (1)}\label{sec:popcount}
+
+Define the binary Hamming weight $s_2 : \N \to \N$ (\leandecl{popcount}) by $s_2(0) = 0$,
+$s_2(2 q) = s_2(q)$, and $s_2(2 q + 1) = s_2(q) + 1$. The lemmas
+\leandecl{popcount\_properties} and \leandecl{popcount\_small\_iff} establish subadditivity
+$s_2(a + b) \le s_2(a) + s_2(b)$, doubling invariance $s_2(2 q) = s_2(q)$, the bounds
+$s_2(m) \le m$ and $s_2(2^k - 1) = k$, and the characterizations $s_2(m) = 0 \iff m = 0$,
+$s_2(m) = 1 \iff \exists j \in \N,\, m = 2^j$, and
+$s_2(m) = 2 \iff \exists a, b \in \N,\, a < b \land m = 2^a + 2^b$. Whenever
+$m = i_1 + \ldots + i_p$ with each $i_t \ge 1$, subadditivity yields
+\begin{equation}\label{eq:s2-conv}
+\sum_{t=1}^{p} s_2(i_t - 1) + (p - 1) \ge s_2(m - p) + (p - 1) \ge s_2(m - 1).
+\end{equation}
+For the two sums of~\eqref{eq:coupled-rec}, this specializes as follows: when
+$p = 2 d \ge 2$ and $m = i_1 + \ldots + i_{2 d}$ ($i_t \ge 1$),
+\begin{equation}\label{eq:s2-even}
+1 + s_2(d - 1) + \sum_{t=1}^{2 d} s_2(i_t - 1)
+\ge 1 + s_2(2 d - 2) + s_2(m - 2 d) \ge 1 + s_2(m - 2) \ge s_2(m - 1);
+\end{equation}
+when $p = 2 d - 1 \ge 3$ ($d \ge 2$) and $m = i_1 + \ldots + i_{2 d - 1}$ ($i_t \ge 1$),
+\begin{equation}\label{eq:s2-odd}
+s_2(d - 1) + \sum_{t=1}^{2 d - 1} s_2(i_t - 1)
+= s_2(2 d - 2) + \sum_{t=1}^{2 d - 1} s_2(i_t - 1)
+\ge s_2\bigl((2 d - 2) + (m - 2 d + 1)\bigr) = s_2(m - 1),
+\end{equation}
+where $s_2(2(d - 1)) = s_2(d - 1)$ converts $d - 1$ into $(2 d - 1) - 1$ without requiring
+an extra factor of~$c$.
+
+\begin{theorem}[Universal binary Hamming-weight divisibility]\label{thm:popcount}
+For every integer $n \ge 1$, the monomial $c^{s_2(n-1)}$ divides $P_n(c)$, $Q_n(c)$, and
+$W_n(c)$ in $\Z[c]$. Consequently:
+\begin{enumerate}[label=\textup{(\arabic*)},leftmargin=2.2em]
+\item For every commutative ring $R$, every $r \in R$, and every $n \ge 1$,
+  $r^{s_2(n-1)} \mid a_r(n)$ and $r^{s_2(n-1)} \mid q_r(n)$ in~$R$.
+\item For every $n \ge 1$, $3^{s_2(n-1)} \mid a(n)$ and $3^{s_2(n-1)} \mid r(n)$ in~$\Z$.
+\item \textup{(Hanna's Conjecture~(1).)} For every $n \ge 2$, $3 \mid a(n)$ and
+  $3 \mid r(n)$; for every $n \ge 1$, $3 \mid a(n) \iff n \ge 2$; and for every $k \ge 0$,
+  $3^k \mid a(2^k)$ and $3^k \mid r(2^k)$.
+\end{enumerate}
+\end{theorem}
+
+\begin{proof}
+We prove $c^{s_2(n-1)} \mid W_n(c)$ and $c^{s_2(n-1)} \mid P_n(c)$ jointly by strong
+induction on $n \ge 1$, with trivial base $n = 1$. Let $m \ge 2$ and assume both relations
+for $1 \le j < m$. For any $p \ge 1$ and $t \le m$ whose Cauchy summands have indices
+strictly below~$m$, induction and subadditivity give $c^{s_2(t-p)} \mid [X^t] W_c^p$. In the
+first line of~\eqref{eq:coupled-rec}, each term $c P_d(c) [X^m] W_c^{2 d}$
+($1 \le d \le \lfloor m/2 \rfloor$) is divisible by $c^{1 + s_2(d-1) + s_2(m - 2 d)}$ and
+thus by $c^{s_2(m-1)}$ via~\eqref{eq:s2-even}, while each term $P_d(c) [X^m] W_c^{2 d - 1}$
+($2 \le d \le \lfloor (m + 1)/2 \rfloor$) is divisible by
+$c^{s_2(d-1) + s_2(m - 2 d + 1)}$ and thus by $c^{s_2(m-1)}$ via~\eqref{eq:s2-odd}; hence
+$c^{s_2(m-1)} \mid W_m(c)$. In the second line of~\eqref{eq:coupled-rec}, each term
+$c P_i(c) W_{m-i}(c)$ ($1 \le i \le m - 1$) is divisible by
+$c^{1 + s_2(i-1) + s_2(m-1-i)}$, and
+$1 + s_2(i - 1) + s_2(m - 1 - i) \ge 1 + s_2(m - 2) \ge s_2(m - 1)$, giving
+$c^{s_2(m-1)} \mid P_m(c)$.
+
+For $Q_n(c)$, $Q_1 = 1$; for $n = m + 1 \ge 2$, \eqref{eq:U0} implies
+$c^{t - 2 d} \mid [X^t] U_0(X)^d$ whenever $t \ge 2 d \ge 2$, so each summand
+$P_d(c) [X^{m+2}] U_0(X)^d$ in~\eqref{eq:qr-def} has $c$-adic order at least
+\[
+s_2(d - 1) + (m + 2 - 2 d) \ge s_2(2 d - 2) + s_2(m + 2 - 2 d) \ge s_2(m) = s_2(n - 1),
+\]
+proving $c^{s_2(n-1)} \mid Q_n(c)$. Parts~(1)--(3) follow by evaluating at $c = r$ and
+$c = 3$, using $s_2(n - 1) \ge 1$ for $n \ge 2$, $a(1) = 1$, and $s_2(2^k - 1) = k$.
+\end{proof}
+
+The Lean proofs of Theorem~\ref{thm:popcount} are \leandecl{pow\_popcount\_dvd\_hannaPoly\_and\_rev},
+\leandecl{pow\_popcount\_dvd\_hannaGenCoeff}, \leandecl{three\_pow\_popcount\_dvd\_seqA},
+\leandecl{hanna\_conjecture\_one}, and \leandecl{three\_pow\_dvd\_seqA\_pow\_two}. Strictly
+larger valuations such as $v_3(a(4)) = 3 > 2 = s_2(3)$ and $v_3(a(13)) = 4 > 2 = s_2(12)$
+in Table~\ref{tab:values} occur precisely when the lowest nonzero coefficient $[c^d] P_n$
+is divisible by~$3$; Sections~\ref{sec:lin}--\ref{sec:mod27} classify this completely for
+$s_2(n - 1) \in \{1, 2\}$.
+
+\section{Linear Mahler Equation, Conjecture (2), and Modulo-9 Laws}\label{sec:lin}
+
+For each $d \ge 0$, define $\pi_d : \Z[c][[X]] \to \Z[[X]]$ by
+$\pi_d\bigl(\sum_{n \ge 0} F_n(c) X^n\bigr) = \sum_{n \ge 0} ([c^d] F_n) X^n$. Then $\pi_0$
+is a ring homomorphism, $\pi_1(F G) = \pi_0(F) \pi_1(G) + \pi_1(F) \pi_0(G)$, and
+$\pi_d(c F) = \pi_{d-1}(F)$. Since $P_1 = W_1 = 1$ and $c \mid P_n, W_n$ for $n \ge 2$, one
+has $\pi_0(A_c) = \pi_0(W_c) = X$. Define the shifted generating series
+\begin{equation}\label{eq:gh-def}
+g(X) = \sum_{m \ge 1} ([c^1] P_{m+1}) X^m, \qquad
+h(X) = \sum_{m \ge 1} ([c^2] P_{m+1}) X^m \in \Z[[X]],
+\end{equation}
+and the conjugated series $g_W(X) = \sum_{m \ge 1} ([c^1] W_{m+1}) X^m$ and
+$h_W(X) = \sum_{m \ge 1} ([c^2] W_{m+1}) X^m$, so that
+\begin{equation}\label{eq:pi12}
+\pi_1(A_c) = X g(X), \quad \pi_1(W_c) = X g_W(X), \quad
+\pi_2(A_c) = X h(X), \quad \pi_2(W_c) = X h_W(X).
+\end{equation}
+
+\begin{theorem}[Linear Mahler equation and exact linear coefficients]\label{thm:lin-mahler}
+The series $g(X)$ satisfies
+\begin{equation}\label{eq:lin-mahler}
+g(X) + g(X^2) = 2 X \qquad \text{in } \Z[[X]],
+\end{equation}
+with unique solution $g(X) = 2 \sum_{j \ge 0} (-1)^j X^{2^j}$. For all $j \ge 0$ and all
+$m \in \N$,
+\begin{equation}\label{eq:c1}
+[c^1] P_{2^j+1} = 2(-1)^j, \quad [c^1] Q_{2^j+1} = -2(-1)^j, \quad
+[c^1] P_{m+1} = [c^1] Q_{m+1} = 0 \;\; (m \notin \{2^j : j \ge 0\}).
+\end{equation}
+\end{theorem}
+
+\begin{proof}
+Applying $\pi_1$ to $A_c = W_c + c A_c W_c$ yields $X g = X g_W + X^2$, so
+$g_W(X) = g(X) - X$, $\pi_0(W_c^2) = X^2$, and $\pi_1(W_c^2) = 2 X^2 g_W(X)$. Applying
+$\pi_1$ to $A_c(W_c^2) = W_c^2 + \sum_{d \ge 2} P_d(c) (W_c^2)^d$ and using $\pi_0(P_d) = 0$
+for $d \ge 2$ gives
+\[
+\pi_1\bigl(A_c(W_c^2)\bigr)
+= \pi_1(W_c^2) + \sum_{d \ge 2} ([c^1] P_d) \pi_0(W_c^2)^d
+= 2 X^2 g_W(X) + X^2 g(X^2).
+\]
+Equating this with $\pi_1(X A_c) = X^2 g(X)$, cancelling $X^2$, and inserting
+$g_W = g - X$ gives $2(g - X) + g(X^2) = g$, which is~\eqref{eq:lin-mahler}. Extracting
+$[X^m]$ gives $[X^1] g = 2$, $[X^{2 q}] g = -[X^q] g$ for $q \ge 1$, and $[X^m] g = 0$ for
+odd $m \ge 3$, proving the formula for $[c^1] P_{m+1}$. For the reversion, applying $\pi_1$
+to $A_c(U_0) = X R_c$ with $\pi_0(U_0) = X^2$ and $\pi_1(U_0) = -2 X^3$ yields
+$X \pi_1(R_c) = -2 X^3 + X^2 g(X^2) = -X^2 g(X)$ by~\eqref{eq:lin-mahler}, so
+$[c^1] Q_{m+1} = -[c^1] P_{m+1}$ for $m \ge 1$, while $[c^1] Q_1 = [c^1] P_1 = 0$.
+\end{proof}
+
+\begin{corollary}[Universal mod-$c^2$ law, Conjecture~(2), and mod-$9$ classifications]\label{cor:mod9}
+\leavevmode
+\begin{enumerate}[label=\textup{(\arabic*)},leftmargin=2.2em]
+\item For every $c \in \Z$, every $k \ge 0$, and every $n \ge 1$ with $s_2(n - 1) \ge 2$,
+  modulo $c^2$,
+  \begin{equation}\label{eq:mod-c2}
+  a_c(4^k + 1) \equiv 2 c,\quad a_c(2 \cdot 4^k + 1) \equiv -2 c,\quad
+  q_c(4^k + 1) \equiv -2 c,\quad q_c(2 \cdot 4^k + 1) \equiv 2 c,
+  \end{equation}
+  and $a_c(n) \equiv q_c(n) \equiv 0 \pmod{c^2}$.
+\item \textup{(Hanna's Conjecture~(2).)} For every $n \ge 0$, $a(4^n + 1) \bmod 9 = 6$ and
+  $a(2 \cdot 4^n + 1) \bmod 9 = 3$.
+\item For every integer $n \ge 1$, $a(1) \bmod 9 = r(1) \bmod 9 = 1$,
+  $a(n) \bmod 9 = 0 \iff r(n) \bmod 9 = 0 \iff s_2(n - 1) \ge 2$, and
+  \begin{align}
+  a(n) \bmod 9 = 6 &\iff r(n) \bmod 9 = 3 \iff \exists k \ge 0,\; n = 4^k + 1, \label{eq:mod9-a}\\
+  a(n) \bmod 9 = 3 &\iff r(n) \bmod 9 = 6 \iff \exists k \ge 0,\; n = 2 \cdot 4^k + 1. \label{eq:mod9-b}
+  \end{align}
+  In particular, $v_3(a(2^j + 1)) = v_3(r(2^j + 1)) = 1$ for every $j \ge 0$.
+\end{enumerate}
+\end{corollary}
+
+\begin{proof}
+Any $P \in \Z[c]$ with $P(0) = 0$ satisfies $P(c) \equiv ([c^1] P) c \pmod{c^2}$. Applying
+Theorem~\ref{thm:lin-mahler} to $j = 2 k$ and $j = 2 k + 1$ together with
+Theorem~\ref{thm:popcount} for $s_2(n - 1) \ge 2$ proves~(1). Setting $c = 3$ gives
+$2 \cdot 3 = 6$ and $-2 \cdot 3 \equiv 3 \pmod{9}$, proving~(2), and since the four
+disjoint strata $n = 1$, $n = 4^k + 1$, $n = 2 \cdot 4^k + 1$, and $s_2(n - 1) \ge 2$
+exhaust $\N_{\ge 1}$ with distinct residues $(1, 6, 3, 0)$ for $a(n)$ and $(1, 3, 6, 0)$ for
+$r(n)$, all equivalences in~(3) hold.
+\end{proof}
+
+Theorem~\ref{thm:lin-mahler} and Corollary~\ref{cor:mod9} correspond in Lean to the theorems
+\leandecl{hannaPoly\_and\_rev\_coeff\_one}, \leandecl{hannaGenCoeff\_mod\_sq},
+\leandecl{hanna\_conjecture\_two}, and the two modulo-$9$ classifications
+\leandecl{seqA\_mod\_nine\_classification} and \leandecl{seqR\_mod\_nine\_classification}.
+
+\section{Quadratic Mahler Equation and Closed-Form Quadratic Coefficients}\label{sec:quad}
+
+At order $c^2$, the second-order chain rule on $A_c(W_c^2)$ introduces the Euler derivative
+$\theta = X \frac{d}{d X}$ of $g(X)$: set
+\begin{equation}\label{eq:Dg}
+D_g(X) = (\theta g)(X^2) = \sum_{j \ge 0} 2^j \cdot 2(-1)^j X^{2^{j+1}}
+= \sum_{k \ge 1} (-1)^{k-1} 2^k X^{2^k} \in \Z[[X]],
+\end{equation}
+so $[X^{2^k}] D_g = -(-1)^k 2^k$ for $k \ge 1$ and $[X^m] D_g = 0$ otherwise. Since
+$(1 + 2^j) \cdot 2(-1)^j X^{2^{j+1}} = 2(-1)^j X^{2^{j+1}} + (-1)^j 2^{j+1} X^{2^{j+1}}$,
+summing over $m \ge 1$ gives
+$\sum_{m \ge 1} (m + 1)([c^1] P_{m+1}) X^{2 m} = g(X^2) + D_g(X)$.
+
+\begin{theorem}[Quadratic Mahler equation and closed forms for {$[c^2] P_n$} and {$[c^2] Q_n$}]\label{thm:quad-mahler}
+\leavevmode
+\begin{enumerate}[label=\textup{(\arabic*)},leftmargin=2.2em]
+\item The series $h(X) = \sum_{m \ge 1} ([c^2] P_{m+1}) X^m$ satisfies
+  \begin{equation}\label{eq:quad-mahler}
+  h(X) + h(X^2) = X^2 + g(X)^2 - 2 (g(X) - X) D_g(X) \qquad \text{in } \Z[[X]].
+  \end{equation}
+\item Across all $n \ge 1$: $[c^2] P_1 = [c^2] P_2 = 0$;
+  $3 [c^2] P_{2^j+1} = 4 \cdot 2^j + 6 - (-1)^j$ for $j \ge 1$; for all $0 \le a < b$,
+  \begin{equation}\label{eq:c2-twobit}
+  3 [c^2] P_{2^a+2^b+1}
+  = 2(-1)^{a+b}\bigl(4(2^b + 2^a) + 6 - (-1)^a (2^{b-a} - 2)\bigr)
+  \end{equation}
+  with $(-1)^{a+b} [c^2] P_{2^a+2^b+1} > 0$ (so $\ordc(P_n) = s_2(n - 1)$ whenever
+  $s_2(n - 1) \le 2$); and $[c^2] P_n = 0$ whenever $s_2(n - 1) \ge 3$.
+\item Across all $n \ge 1$: $[c^2] Q_1 = [c^2] Q_2 = 0$;
+  $3 [c^2] Q_{2^j+1} = 2^{j+1} + 6 + (-1)^j$ for $j \ge 1$;
+  $[c^2] Q_{2^b+2} = (-1)^b (2^{b+1} + 4)$ for $b \ge 1$;
+  $[c^2] Q_{2^a+2^b+1} = [c^2] P_{2^{a-1}+2^{b-1}+1}$ for $1 \le a < b$; and
+  $[c^2] Q_n = 0$ whenever $s_2(n - 1) \ge 3$.
+\end{enumerate}
+\end{theorem}
+
+\begin{proof}
+For~(1), applying $\pi_2$ to $A_c = W_c + c A_c W_c$ with
+$\pi_1(A_c W_c) = X^2(g + g_W) = X^2(2 g - X)$ yields $h_W = h - 2 X g + X^2$, hence
+$\pi_2(W_c^2) = 2 \pi_0(W_c) \pi_2(W_c) + \pi_1(W_c)^2 = X^2(2 h_W + g_W^2)$. Since
+$\pi_0(P_d) = 0$ for $d \ge 2$, applying $\pi_2$ to $A_c(W_c^2)$ leaves only the $(1, 1)$
+and $(2, 0)$ splits:
+\begin{align*}
+\pi_2\bigl(A_c(W_c^2)\bigr)
+&= \pi_2(W_c^2) + \sum_{d \ge 2} ([c^1] P_d)\, d X^{2(d-1)} \cdot 2 X^2 g_W
+  + \sum_{d \ge 2} ([c^2] P_d) X^{2 d} \\
+&= X^2\bigl(2 h_W + g_W^2 + 2 g_W(g(X^2) + D_g) + h(X^2)\bigr).
+\end{align*}
+Equating this with $\pi_2(X A_c) = X^2 h$, cancelling $X^2$, and substituting
+$g_W = g - X$, $h_W = h - 2 X g + X^2$, and $g(X^2) = 2 X - g$ gives
+$2(h - 2 X g + X^2) + (g - X)^2 + 2(g - X)(2 X - g + D_g) + h(X^2) = h$, which simplifies
+to~\eqref{eq:quad-mahler}.
+
+For~(2), set $\Phi(X) = X^2 + g(X)^2 - 2 L(X) D_g(X)$, where
+$L(X) = g(X) - X = X + \sum_{k \ge 1} 2(-1)^k X^{2^k}$. Since $g$, $L$, and $D_g$ are
+supported on powers of~$2$, unique binary expansion determines $[X^m] \Phi$:
+\begin{itemize}[leftmargin=2.0em]
+\item $[X^1] \Phi = 0$ and $[X^2] \Phi = 1 + 4 = 5$, giving $[c^2] P_2 = 0$ and
+  $[c^2] P_3 = 5 = (8 + 6 + 1)/3$;
+\item for $j \ge 2$, $2^u + 2^v = 2^j$ forces $u = v = j - 1$, so
+  $[X^{2^j}] \Phi = 4 + 4 \cdot 2^{j-1} = 2^{j+1} + 4$, and induction on $j \ge 1$ checks
+  $(4 \cdot 2^j + 6 - (-1)^j) + (4 \cdot 2^{j-1} + 6 - (-1)^{j-1}) = 3(2^{j+1} + 4)$;
+\item for $a = 0 < b$, $m = 1 + 2^b$ is odd with $[X^m](h(X^2)) = 0$, $[X^1] L = 1$, and
+  $[X^1] D_g = 0$, giving
+  $[c^2] P_{2^b+2} = [X^{1+2^b}] \Phi = 8(-1)^b + 2(-1)^b 2^b = (-1)^b (2^{b+1} + 8)$,
+  which matches~\eqref{eq:c2-twobit} at $a = 0$;
+\item for $1 \le a < b$, $2^u + 2^v = 2^a + 2^b$ holds only for $(a, b)$ and $(b, a)$, so
+  $[X^{2^a+2^b}] \Phi = (-1)^{a+b}(4(2^b + 2^a) + 8)$, and induction on~$a$ with fixed
+  $b - a$ verifies
+  $3([X^{2^a+2^b}] h + [X^{2^{a-1}+2^{b-1}}] h) = 3(-1)^{a+b}(4(2^b + 2^a) + 8)$ because
+  the $(-1)^a (2^{b-a} - 2)$ terms cancel.
+\end{itemize}
+Writing $d = b - a \ge 1$,
+$4(2^b + 2^a) + 6 - (-1)^a (2^d - 2) \ge 4 \cdot 2^d + 10 - (2^d - 2) = 3 \cdot 2^d + 12 > 0$,
+giving strict sign; vanishing for $s_2(n - 1) \ge 3$ holds by Theorem~\ref{thm:popcount}.
+
+For~(3), applying $\pi_2$ to $A_c(U_0) = X R_c$ with $\pi_0(U_0) = X^2$,
+$\pi_1(U_0) = -2 X^3$, and $\pi_2(U_0) = 3 X^4$ gives
+\begin{equation}\label{eq:c2-Q}
+[c^2] Q_{m+1} = 3\,\mathbf{1}_{m=2}
+  - 2 \sum_{\substack{d \ge 2 \\ 2 d + 1 = m + 2}} d\, [c^1] P_d
+  + \mathbf{1}_{2 \mid m}\, [c^2] P_{m/2 + 1} \qquad (m \ge 1).
+\end{equation}
+Evaluating~\eqref{eq:c2-Q} at $m = 1$, $m = 2$, $m = 2^j$ ($j \ge 2$), $m = 2^b + 1$
+($b \ge 1$, where $d = 2^{b-1} + 1$ survives), $m = 2^a + 2^b$ ($1 \le a < b$), and
+$s_2(m) \ge 3$ gives every clause of~(3).
+\end{proof}
+
+Theorem~\ref{thm:quad-mahler} corresponds to \leandecl{hannaPoly\_coeff\_two} and
+\leandecl{hannaRevPoly\_coeff\_two}, with the two-term congruences
+$a_c(n) \equiv ([c^1] P_n) c + ([c^2] P_n) c^2 \pmod{c^3}$ and
+$q_c(n) \equiv ([c^1] Q_n) c + ([c^2] Q_n) c^2 \pmod{c^3}$ ($n \ge 2$) recorded in
+\leandecl{hannaGenCoeff\_mod\_cube}.
+
+\section{All-Index Modulo-27 Classifications and 2-Automaticity}\label{sec:mod27}
+
+\subsection{Complete modulo-27 residue tables}\label{subsec:mod27-tab}
+
+Evaluating $a_c(n) \equiv ([c^1] P_n) c + ([c^2] P_n) c^2 \pmod{c^3}$ at $c = 3$ yields
+period-$6$ congruences modulo~$27$, because $9 \cdot (N/3) = 3 N$ depends on $N \bmod 9$ and
+$2$ has multiplicative order~$6$ modulo~$9$. On the one-bit stratum $n = 2^j + 1$ ($j \ge 1$),
+\begin{equation}\label{eq:mod27-onebit}
+a(2^j + 1) \equiv 6(-1)^j + 3\bigl(4 \cdot 2^j + 6 - (-1)^j\bigr)
+= 3\bigl(4 \cdot 2^j + 6 + (-1)^j\bigr) \pmod{27},
+\end{equation}
+which also gives $3(4 + 6 + 1) = 33 \equiv 6 = a(2) \pmod{27}$ at $j = 0$. On the two-bit
+stratum $n = 2^a + 2^b + 1$ ($0 \le a < b$), the residue modulo~$27$ depends on~$b$ only
+through $b \bmod 2$: since $(-2)^3 = -8 \equiv 1 \pmod{9}$, in $\Z_{(3)}$ the coefficient
+$4 - (-2)^{-a} \equiv (3, 0, 6, 3, 0, 6)_{a \bmod 6} \pmod{9}$ is always divisible by~$3$,
+so $(4 \cdot 2^b - (-1)^a 2^{b-a}) \bmod 9$ depends on $2^b$ only modulo~$3$. Define
+\leandecl{mod27Pow2} by $(6, 12, 15, 3, 24, 21)_{j \bmod 6}$ and \leandecl{mod27TwoBit} by
+rows~3--4 of Table~\ref{tab:mod27}.
+
+\begin{table}[htbp]
+\centering
+\caption{One-bit and two-bit residue classes of $a(n)$ and $r(n)$ modulo~$27$ (for
+$0 \le a < b$).}\label{tab:mod27}
+\small
+\begin{tabular}{@{}lrrrrrr@{}}
+\toprule
+Stratum and residue index & $0$ & $1$ & $2$ & $3$ & $4$ & $5$ \\
+\midrule
+$a(2^j + 1) \bmod 27$, indexed by $j \bmod 6$ & $6$ & $12$ & $15$ & $3$ & $24$ & $21$ \\
+$r(2^j + 1) \bmod 27$, indexed by $j \bmod 6$ & $21$ & $6$ & $12$ & $15$ & $3$ & $24$ \\
+$a(2^a + 2^b + 1) \bmod 27$ ($b$ even), indexed by $a \bmod 6$ & $9$ & $9$ & $18$ & $9$ & $0$ & $9$ \\
+$a(2^a + 2^b + 1) \bmod 27$ ($b$ odd), indexed by $a \bmod 6$ & $0$ & $18$ & $0$ & $9$ & $0$ & $0$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{theorem}[All-index modulo-$27$ classifications of $a(n)$ and $r(n)$]\label{thm:mod27}
+\leavevmode
+\begin{enumerate}[label=\textup{(\arabic*)},leftmargin=2.2em]
+\item $a(1) \bmod 27 = 1$; $a(2^j + 1) \bmod 27 = (6, 12, 15, 3, 24, 21)_{j \bmod 6}$ for
+  every $j \ge 0$; $a(2^a + 2^b + 1) \bmod 27$ is given by rows~3--4 of
+  Table~\ref{tab:mod27} for all $0 \le a < b$; and $27 \mid a(n)$ whenever
+  $s_2(n - 1) \ge 3$.
+\item For all $0 \le a < b$, $9 \mid a(2^a + 2^b + 1)$ and
+  \begin{equation}\label{eq:27-iff}
+  27 \mid a(2^a + 2^b + 1) \iff
+  a \equiv 4 \pmod{6} \;\lor\;
+  \bigl(a \bmod 6 \in \{0, 2, 5\} \land b \equiv 1 \pmod{2}\bigr),
+  \end{equation}
+  separating the $7$ classes with $v_3(a(2^a + 2^b + 1)) = 2$ from the $5$ classes with
+  $v_3(a(2^a + 2^b + 1)) \ge 3$.
+\item $r(1) \bmod 27 = 1$;
+  $r(2^j + 1) \bmod 27 = (21, 6, 12, 15, 3, 24)_{j \bmod 6} = a(2^{j+5} + 1) \bmod 27$ for
+  every $j \ge 0$; $r(2^b + 2) \bmod 27 = 9 (b \bmod 2)$ for every $b \ge 1$;
+  $r(2^a + 2^b + 1) \bmod 27 = a(2^{a-1} + 2^{b-1} + 1) \bmod 27$ for all $1 \le a < b$;
+  and $27 \mid r(n)$ whenever $s_2(n - 1) \ge 3$.
+\end{enumerate}
+\end{theorem}
+
+\begin{proof}
+Combine Theorems~\ref{thm:popcount}, \ref{thm:lin-mahler}, and~\ref{thm:quad-mahler} with
+$a(n) \equiv 3 [c^1] P_n + 9 [c^2] P_n \pmod{27}$ and
+$r(n) \equiv 3 [c^1] Q_n + 9 [c^2] Q_n \pmod{27}$ for $n \ge 2$, the base values
+$a(1) = r(1) = 1$, $a(2) = 6$, and $r(2) = -6 \equiv 21 \pmod{27}$, and finite inspection of
+$j \bmod 6$ and $(a \bmod 6, b \bmod 6)$. For $r(2^j + 1)$ with $j \ge 1$,
+$3(2^{j+1} + 6 - (-1)^j) \equiv 3(4 \cdot 2^{j+5} + 6 + (-1)^{j+5}) \pmod{27}$ since
+$4 \cdot 2^5 = 128 \equiv 2 \pmod{9}$; for $r(2^b + 2)$ with $b \ge 1$,
+$9(-1)^b(2^{b+1} + 4) \equiv 9(b \bmod 2) \pmod{27}$ since
+$2^{b+1} + 4 \equiv (-1)^{b+1} + 1 \equiv 2(b \bmod 2) \pmod{3}$.
+\end{proof}
+
+\subsection{Explicit 21-state 2-automaton for {$a(m + 1) \bmod 27$}}\label{subsec:auto}
+
+Define a $21$-state deterministic finite automaton on $\{0, 1, \ldots, 20\}$ with initial
+state~$0$ (\leandecl{mod27AutoStep}, \leandecl{mod27AutoOutput}, \leandecl{mod27AutoRun})
+reading the binary digits of $m$ from least significant to most significant:
+\begin{itemize}[leftmargin=2.0em]
+\item \emph{Zero-bit layer ($0, \ldots, 5$, output~$1$):} state $p$ encodes no $1$-bit seen
+  and bit index $i \equiv p \pmod{6}$, stepping to $(p + 1) \bmod 6$ on~$0$ and to
+  $6 + 2 p + ((p + 1) \bmod 2)$ on~$1$.
+\item \emph{One-bit layer ($6, \ldots, 17$):} state $6 + 2 r + q$ ($0 \le r \le 5$,
+  $q \in \{0, 1\}$, output $(6, 12, 15, 3, 24, 21)_r$) encodes a single $1$-bit at position
+  $a \equiv r \pmod{6}$ and next-position parity~$q$, toggling to $6 + 2 r + (1 - q)$ on~$0$
+  and moving on~$1$ to $18 + \mathrm{mod27TwoBit}(r, q)/9 \in \{18, 19, 20\}$.
+\item \emph{Two-or-more-bit layer ($18, 19, 20$, outputs $0, 9, 18$):} fixed on~$0$ and
+  mapped to the absorbing state~$18$ (output~$0$) on~$1$.
+\end{itemize}
+
+\begin{theorem}[Explicit $2$-automaticity modulo~$27$]\label{thm:auto}
+For every $m \in \N$, running the $21$-state automaton above from initial state~$0$ on the
+least-significant-bit-first base-$2$ expansion of $m$ outputs $a(m + 1) \bmod 27$.
+\end{theorem}
+
+\begin{proof}
+By strong induction on~$m$ carrying the starting bit index, the state reached after scanning
+the binary digits of~$m$ records whether $s_2(m)$ equals $0$, $1$, $2$, or at least~$3$,
+together with $j \bmod 6$ when $m = 2^j$ and $\mathrm{mod27TwoBit}(a, b) \in \{0, 9, 18\}$
+when $m = 2^a + 2^b$ ($0 \le a < b$), invariant under trailing zeros. Comparing outputs with
+Theorem~\ref{thm:mod27}(1) yields the result.
+\end{proof}
+
+By closure of $2$-automatic sequences under index shifts~\cite[Theorem~6.8.4]{allouche2003},
+$(a(n) \bmod 27)_{n \ge 0}$ is likewise $2$-automatic. Theorems~\ref{thm:mod27}
+and~\ref{thm:auto} are formalized in \leandecl{seqA\_mod\_27\_classification},
+\leandecl{twenty\_seven\_dvd\_seqA\_two\_bit\_iff}, \leandecl{seqR\_mod\_27\_classification},
+\leandecl{seqA\_mod\_27\_eq\_mod27AutoRun}, and \leandecl{hanna\_conjectures\_resolved}.
+
+\section{Concluding Remarks and Open Problems}\label{sec:remarks}
+
+Three natural follow-up problems emerge from this work:
+\begin{enumerate}[label=\textup{(\arabic*)},leftmargin=2.2em]
+\item \emph{Boundary positivity and growth at $c = 3$.} Theorem~\ref{thm:pos} gives
+  $(2 c)^{n-1} \le a_c(n) \le C_n c^{n-1}$ for all $c \ge 4$, $a_2(n) = 4^{n-1} > 0$, and
+  $a_1(5) = -5 < 0$. At $c = 3$, exact evaluation of~\eqref{eq:coupled-rec}
+  and~\eqref{eq:kr-rec} confirms $a(n) > 0$ for $1 \le n \le 120$ and
+  $0 < k_3(n) \le 3 a(n)$ for $1 \le n \le 118$, with $a(120)/a(119) \approx 9.2345$.
+  Establishing $a(n) > 0$ for all $n \ge 1$ and determining $\limsup_{n \to \infty} a(n)^{1/n}$
+  and whether $A(X)$ has positive radius of convergence remain open.
+\item \emph{All-order $2$-automaticity modulo $3^M$.} For any fixed $M \ge 1$,
+  Theorem~\ref{thm:popcount} gives $3^M \mid a(m + 1)$ when $s_2(m) \ge M$, while for
+  $d < M$ the series $f_d(X) = \sum_{m \ge 1} ([c^d] P_{m+1}) X^m$ obeys an inhomogeneous
+  $2$-Mahler equation $f_d(X) + f_d(X^2) = \Phi_d(X)$ supported on $s_2(m) \le d$,
+  suggesting that $(a(m + 1) \bmod 3^M)_{m \ge 0}$ and $(r(m + 1) \bmod 3^M)_{m \ge 0}$ are
+  $2$-automatic for every $M \ge 1$.
+\item \emph{Exactness of the $c$-adic order.} Theorems~\ref{thm:popcount},
+  \ref{thm:lin-mahler}, and~\ref{thm:quad-mahler} give $\ordc(P_n) \ge s_2(n - 1)$ for all
+  $n \ge 1$ with equality for $s_2(n - 1) \le 2$ (and $[c^3] P_8 = -240 \ne 0$ at
+  $s_2(7) = 3$). Determining whether $\ordc(P_n) = s_2(n - 1)$ holds across all weights
+  $s_2(n - 1) \ge 3$ remains open.
+\end{enumerate}
+
+\section{Formal Verification in Lean 4}\label{sec:lean}
+
+All definitions and theorems of this paper are formalized in \leandecl{OeisA372536.lean}
+(namespace \leandecl{OeisA372536}), with \leandecl{Mathlib.RingTheory.PowerSeries.Substitution}
+as sole import. Every public definition is
+tactic-free, and every exported theorem depends only on a subset of the standard axioms
+\leandecl{propext}, \leandecl{Classical.choice}, and \leandecl{Quot.sound}, with zero
+\texttt{sorry} and zero custom axioms. The $20$ public definitions and $41$ exported
+theorems appear in strictly ascending line order as follows.
+
+{\raggedright
+\medskip
+\noindent\emph{Public definitions.}
+\begin{itemize}[leftmargin=1.8em,itemsep=1pt]
+\item \leandecl{IsHannaSeries} (\texttt{\#L84}), \leandecl{IsSeriesReversion}
+  (\texttt{\#L91}): universal functional equation~\eqref{eq:spec} and two-sided formal
+  reversion specification over any commutative ring~$R$.
+\item \leandecl{hannaGenCoeff} (\texttt{\#L97}), \leandecl{hannaConjCoeff} (\texttt{\#L116}),
+  \leandecl{hannaRevCoeff} (\texttt{\#L135}): coupled universal coefficient sequences
+  $a_r(n)$, $w_r(n)$, and $q_r(n)$ in~$R$.
+\item \leandecl{hannaGenSeries} (\texttt{\#L145}), \leandecl{hannaConjSeries}
+  (\texttt{\#L149}), \leandecl{hannaRevSeries} (\texttt{\#L154}),
+  \leandecl{hannaKernelSeries} (\texttt{\#L159}): formal power series $A_r$, $W_r$, $R_r$,
+  and continued-fraction kernel $K_r$ in $R[[X]]$.
+\item \leandecl{hannaPoly} (\texttt{\#L170}), \leandecl{hannaRevPoly} (\texttt{\#L174}),
+  \leandecl{seqA} (\texttt{\#L179}), \leandecl{seriesA} (\texttt{\#L183}), \leandecl{seqR}
+  (\texttt{\#L187}): universal polynomials $P_n, Q_n \in \Z[c]$ and the $r = 3$ series and
+  sequences $a(n), A(X), r(n)$.
+\item \leandecl{popcount} (\texttt{\#L191}), \leandecl{mod27Pow2} (\texttt{\#L196}),
+  \leandecl{mod27TwoBit} (\texttt{\#L207}), \leandecl{mod27AutoStep} (\texttt{\#L221}),
+  \leandecl{mod27AutoOutput} (\texttt{\#L242}), \leandecl{mod27AutoRun} (\texttt{\#L251}):
+  binary weight $s_2$, modulo-$27$ residue tables, and the $21$-state $2$-automaton.
+\end{itemize}
+
+\medskip
+\noindent\emph{Exported theorems.}
+\begin{itemize}[leftmargin=1.8em,itemsep=1pt]
+\item \emph{Universal family and initial terms:}
+  \leandecl{hannaConjSeries\_spec} (\texttt{\#L636}),
+  \leandecl{isHannaSeries\_hannaGenSeries} (\texttt{\#L790}),
+  \leandecl{eq\_hannaGenSeries\_of\_isHannaSeries} (\texttt{\#L1032}),
+  \leandecl{exists\_unique\_isHannaSeries} (\texttt{\#L1039}),
+  \leandecl{map\_hannaGenSeries} (\texttt{\#L1045}),
+  \leandecl{hannaGenCoeff\_eq\_eval\_hannaPoly} (\texttt{\#L1103}),
+  \leandecl{seriesA\_spec} (\texttt{\#L1122}),
+  \leandecl{hannaPoly\_initial} (\texttt{\#L1330}), and
+  \leandecl{seqA\_initial} (\texttt{\#L1347}).
+\item \emph{Series reversion and Formulas~(1)--(5):}
+  \leandecl{isSeriesReversion\_hannaRevSeries} (\texttt{\#L1747}),
+  \leandecl{hannaRevCoeff\_eq\_eval\_hannaRevPoly} (\texttt{\#L1802}),
+  \leandecl{hanna\_five\_formulas} (\texttt{\#L1844}), and
+  \leandecl{seqR\_initial} (\texttt{\#L1921}).
+\item \emph{Kernel, specializations, positivity, and Catalan terms:}
+  \leandecl{hannaKernelSeries\_spec} (\texttt{\#L2100}),
+  \leandecl{hannaGenSeries\_zero} (\texttt{\#L2282}),
+  \leandecl{hannaGenSeries\_two} (\texttt{\#L2315}),
+  \leandecl{hannaGenCoeff\_one\_sign\_change} (\texttt{\#L2458}),
+  \leandecl{hannaGenCoeff\_pos\_and\_bounds\_of\_four\_le} (\texttt{\#L2751}),
+  \leandecl{hannaPoly\_leading\_catalan} (\texttt{\#L3383}),
+  \leandecl{hannaPoly\_subleading} (\texttt{\#L3471}), and
+  \leandecl{hannaRevPoly\_leading\_and\_subleading} (\texttt{\#L3730}).
+\item \emph{Hamming-weight divisibility and Conjecture~(1):}
+  \leandecl{popcount\_properties} (\texttt{\#L3996}),
+  \leandecl{popcount\_small\_iff} (\texttt{\#L4071}),
+  \leandecl{pow\_popcount\_dvd\_hannaPoly\_and\_rev} (\texttt{\#L4187}),
+  \leandecl{pow\_popcount\_dvd\_hannaGenCoeff} (\texttt{\#L4342}),
+  \leandecl{three\_pow\_popcount\_dvd\_seqA} (\texttt{\#L4352}),
+  \leandecl{hanna\_conjecture\_one} (\texttt{\#L4358}), and
+  \leandecl{three\_pow\_dvd\_seqA\_pow\_two} (\texttt{\#L4378}).
+\item \emph{Linear Mahler equation, Conjecture~(2), and mod-$9$ laws:}
+  \leandecl{hannaPoly\_and\_rev\_coeff\_one} (\texttt{\#L4698}),
+  \leandecl{hannaGenCoeff\_mod\_sq} (\texttt{\#L4894}),
+  \leandecl{hanna\_conjecture\_two} (\texttt{\#L4950}),
+  \leandecl{seqA\_mod\_nine\_classification} (\texttt{\#L4963}), and
+  \leandecl{seqR\_mod\_nine\_classification} (\texttt{\#L5039}).
+\item \emph{Quadratic Mahler equation, mod-$27$ laws, and $2$-automaton:}
+  \leandecl{hannaPoly\_coeff\_two} (\texttt{\#L5544}),
+  \leandecl{hannaRevPoly\_coeff\_two} (\texttt{\#L5680}),
+  \leandecl{hannaGenCoeff\_mod\_cube} (\texttt{\#L5863}),
+  \leandecl{seqA\_mod\_27\_classification} (\texttt{\#L5925}),
+  \leandecl{twenty\_seven\_dvd\_seqA\_two\_bit\_iff} (\texttt{\#L6060}),
+  \leandecl{seqR\_mod\_27\_classification} (\texttt{\#L6078}),
+  \leandecl{seqA\_mod\_27\_eq\_mod27AutoRun} (\texttt{\#L6303}), and
+  \leandecl{hanna\_conjectures\_resolved} (\texttt{\#L6375}).
+\end{itemize}
+\par}
+
+\begin{thebibliography}{99}
+
+\bibitem{allouche2003}
+J.-P. Allouche and J.~Shallit, \emph{Automatic Sequences: Theory, Applications,
+Generalizations}, Cambridge Univ. Press, Cambridge, 2003.
+\url{https://doi.org/10.1017/CBO9780511546563}
+
+\bibitem{comtet1974}
+L.~Comtet, \emph{Advanced Combinatorics: The Art of Finite and Infinite Expansions},
+D.~Reidel, Dordrecht, 1974. \url{https://doi.org/10.1007/978-94-010-2196-8}
+
+\bibitem{flajolet2009}
+P.~Flajolet and R.~Sedgewick, \emph{Analytic Combinatorics}, Cambridge Univ. Press,
+Cambridge, 2009. \url{https://doi.org/10.1017/CBO9780511801655}
+
+\bibitem{hanna2024}
+Paul D. Hanna, \emph{Expansion of g.f.\ $A(x)$ satisfies
+$A( A(x)^2/(1 + 3*A(x))^2 ) = x*A(x)$}, Entry A372536 in The On-Line Encyclopedia of Integer
+Sequences, May~10, 2024. \url{https://oeis.org/A372536}
+
+\bibitem{kummer1852}
+E.~E. Kummer, \emph{\"Uber die Erg\"anzungss\"atze zu den allgemeinen
+Reciprocit\"atsgesetzen}, J. Reine Angew. Math. \textbf{44} (1852), 93--146.
+\url{https://doi.org/10.1515/crll.1852.44.93}
+
+\bibitem{mahler1929}
+K.~Mahler, \emph{Arithmetische Eigenschaften der L\"osungen einer Klasse von
+Funktionalgleichungen}, Math. Ann. \textbf{101} (1929), no.~1, 342--366.
+\url{https://doi.org/10.1007/BF01454845}
+
+\bibitem{nishioka1996}
+K.~Nishioka, \emph{Mahler Functions and Transcendence}, Lecture Notes in Math., vol.~1631,
+Springer, Berlin, 1996. \url{https://doi.org/10.1007/BFb0093672}
+
+\bibitem{niven1969}
+I.~Niven, \emph{Formal power series}, Amer. Math. Monthly \textbf{76} (1969), no.~8,
+871--889. \url{https://doi.org/10.1080/00029890.1969.12000359}
+
+\bibitem{oeis2026}
+OEIS Foundation Inc., \emph{The On-Line Encyclopedia of Integer Sequences}, 2026.
+\url{https://oeis.org}
+
+\bibitem{stanley1999}
+R.~P. Stanley, \emph{Enumerative Combinatorics}, Vol.~2 (with an appendix by S.~Fomin),
+Cambridge Stud. Adv. Math., vol.~62, Cambridge Univ. Press, Cambridge, 1999.
+\url{https://doi.org/10.1017/CBO9780511609589}
+
+\bibitem{stanley2015}
+R.~P. Stanley, \emph{Catalan Numbers}, Cambridge Univ. Press, Cambridge, 2015.
+\url{https://doi.org/10.1017/CBO9781139871495}
+
+\end{thebibliography}
+
+\end{document}
