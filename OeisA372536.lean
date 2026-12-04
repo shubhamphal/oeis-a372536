@@ -3323,7 +3323,8 @@ private lemma hannaPoly_coeff_top_eq_catSeq :
       exact Polynomial.coeff_one_zero
     · obtain ⟨t, rfl⟩ : ∃ t, n = t + 2 := ⟨n - 2, by omega⟩
       have hc := congrArg (fun S => (PowerSeries.coeff (t + 2) S).coeff (t + 1)) hAeq
-      rw [map_add, map_add, PowerSeries.coeff_X, if_neg (by omega), zero_add,
+      rw [map_add (PowerSeries.coeff (t + 2)), map_add (PowerSeries.coeff (t + 2)),
+        PowerSeries.coeff_X, if_neg (by omega), zero_add,
         show PowerSeries.C (2 * (Polynomial.X : Polynomial ℤ)) * PowerSeries.X *
           hannaGenSeries Polynomial.X =
           PowerSeries.C (2 * Polynomial.X) * (PowerSeries.X * hannaGenSeries Polynomial.X) from
@@ -3514,7 +3515,8 @@ theorem hannaPoly_subleading :
             show Finset.Icc 1 0 = ∅ from Finset.Icc_eq_empty (by omega), Finset.sum_empty,
             mul_zero, add_zero]
         · have hc := congrArg (fun F => (PowerSeries.coeff (u + 3) F).coeff (u + 1)) hAeq
-          rw [map_add, map_add, PowerSeries.coeff_X, if_neg (by omega), zero_add,
+          rw [map_add (PowerSeries.coeff (u + 3)), map_add (PowerSeries.coeff (u + 3)),
+            PowerSeries.coeff_X, if_neg (by omega), zero_add,
             show PowerSeries.C (2 * (Polynomial.X : Polynomial ℤ)) * PowerSeries.X *
               hannaGenSeries Polynomial.X =
               PowerSeries.C (2 * Polynomial.X) * (PowerSeries.X * hannaGenSeries Polynomial.X) from
